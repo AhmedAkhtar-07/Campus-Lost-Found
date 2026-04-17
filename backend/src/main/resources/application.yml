@@ -1,0 +1,44 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: lostfound-backend
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/lostfound?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: true
+    show-sql: false
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 25MB
+
+app:
+  cors:
+    allowed-origins: http://localhost:5173
+  jwt:
+    secret: ${JWT_SECRET:change-this-in-production-dev-only-secret-must-be-at-least-32-bytes-long-0123456789}
+    expiration-ms: 86400000  # 24 hours
+  admin:
+    seed-email: admin@lostfound.local
+    seed-password: admin123
+    seed-name: Admin
+  storage:
+    root: ${STORAGE_ROOT:uploads}
+  stripe:
+    # Test mode keys only — never put live keys here.
+    secret-key: ${STRIPE_SECRET_KEY:sk_test_51TNTdYC2PVFrnBA08yG0983FXxV48xQ4junxuy1j4TTdIcaa5P71YTKk4XIB8ibhoun4TUbCpK2EHzSlnuQ8fpnW007D0eswwu}
+    publishable-key: pk_test_51TNTdYC2PVFrnBA0GilHkvQBbFrK6AD220bmn9C0Ckqsjo3UAPQ6WznRsBoSFpAv06tY6VFoefr22ZEVTxWCtrgz00j7FX5Kib
+    pkr-to-usd-rate: 280  # Fixed conversion: 1 USD = 280 PKR (Stripe test mode doesn't reliably support PKR).

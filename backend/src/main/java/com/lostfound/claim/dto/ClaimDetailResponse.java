@@ -1,0 +1,77 @@
+package com.lostfound.claim.dto;
+
+import com.lostfound.claim.ClaimRequest;
+import com.lostfound.claim.ClaimStatus;
+import com.lostfound.claim.RejectReason;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+public record ClaimDetailResponse(
+    Long id,
+    ClaimStatus status,
+    Instant createdAt,
+    Instant respondedAt,
+    boolean isFinder,
+    boolean isClaimant,
+    ReportSnapshot report,
+    Party claimant,
+    Party finder,
+    List<QuestionAnswer> qa,
+    RejectReason rejectionReason,
+    /** Populated only when status == ACCEPTED. */
+    ContactExchange contacts
+) {
+    public record QuestionAnswer(String question, String answer) {}
+    public record Party(Long id, String name) {}
+    public record ReportSnapshot(Long id, String title, String location, List<String> photoUrls) {}
+    public record ContactExchange(
+        String claimantEmail,
+        String finderEmail,
+        String finderPhone
+    ) {}
+
+    public static ClaimDetailResponse from(ClaimRequest c, boolean isFinder, boolean isClaimant) {
+        var report = c.getFoundReport();
+        var owner = report.getOwner();
+        var claimant = c.getClaimant();
+
+        // Pair questions to answers (questions snapshot from current report)
+        List<String> questions = report.getVerificationQuestions();
+        List<String> answers = c.getAnswers();
+        List<QuestionAnswer> qa = new ArrayList<>();
+        int n = Math.min(questions.size(), answers.size());
+        for (int i = 0; i < n; i++) {
+            qa.add(new QuestionAnswer(questions.get(i), answers.get(i)));
+        }
+
+        List<String> photoUrls = report.getPhotos().stream()
+            .map(fn -> "/api/uploads/reports/" + report.getId() + "/" + fn)
+            .toList();
+
+        ContactExchange contacts = null;
+        if (c.getStatus() == ClaimStatus.ACCEPTED) {
+            contacts = new ContactExchange(
+                claimant.getEmail(),
+                owner.getEmail(),
+                report.getContactPhone()
+            );
+        }
+
+        return new ClaimDetailResponse(
+            c.getId(),
+            c.getStatus(),
+            c.getCreatedAt(),
+            c.getRespondedAt(),
+            isFinder,
+            isClaimant,
+            new ReportSnapshot(report.getId(), report.getTitle(), report.getLocation(), photoUrls),
+            new Party(claimant.getId(), claimant.getName()),
+            new Party(owner.getId(), owner.getName()),
+            qa,
+            c.getRejectionReason(),
+            contacts
+        );
+    }
+}
