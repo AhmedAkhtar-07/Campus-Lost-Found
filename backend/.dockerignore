@@ -1,0 +1,8 @@
+target/
+uploads/
+.idea/
+.vscode/
+*.iml
+.git/
+.gitignore
+HELP.md
