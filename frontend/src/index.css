@@ -305,6 +305,15 @@ p  { margin: 0; }
 .btn--block { width: 100%; }
 .btn--sm { padding: var(--s-2) var(--s-4); font-size: var(--fs-sm); min-height: 36px; }
 
+.btn--danger {
+  border-color: #9b1c1c;
+  color: #9b1c1c;
+}
+.btn--danger:hover:not(:disabled) {
+  background: #9b1c1c;
+  color: #fff;
+}
+
 /* Pill button — soft charcoal, rounded, subtle hover lift */
 .btn--pill {
   border-radius: 999px;
@@ -512,9 +521,13 @@ p  { margin: 0; }
 .topnav__links {
   display: flex;
   align-items: center;
-  gap: var(--s-5);
+  gap: var(--s-4);
   justify-content: center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.topnav__links::-webkit-scrollbar { display: none; }
 .topnav__link {
   font-family: 'Jost', sans-serif;
   font-size: var(--fs-sm);
@@ -523,6 +536,7 @@ p  { margin: 0; }
   padding: var(--s-2) 0;
   border-bottom: 2px solid transparent;
   transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  white-space: nowrap;
 }
 .topnav__link:hover { color: var(--color-ink); }
 .topnav__link--active { color: var(--color-ink); border-bottom-color: var(--color-ink); }
@@ -787,12 +801,36 @@ p  { margin: 0; }
 .badge--ink { color: var(--color-ink); background: var(--color-bg); }
 .badge--success { color: #0a6f3d; background: #ecfaf1; border-color: #0a6f3d; }
 .badge--muted { color: var(--color-muted); background: var(--color-bg); border-color: var(--color-line-faint); }
+.badge--danger { color: #9b1c1c; background: #fdecec; border-color: #9b1c1c; }
 
 /* ----- Report grid + cards ----- */
 .report-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--s-4);
+}
+.report-grid--single {
+  grid-template-columns: 1fr;
+}
+.home-recent-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-6);
+  align-items: start;
+}
+.home-recent-col { min-width: 0; }
+.home-recent-col + .home-recent-col {
+  padding-left: var(--s-6);
+  border-left: 1px solid var(--color-line-faint);
+}
+@media (max-width: 900px) {
+  .home-recent-cols { grid-template-columns: 1fr; }
+  .home-recent-col + .home-recent-col {
+    padding-left: 0;
+    border-left: none;
+    padding-top: var(--s-5);
+    border-top: 1px solid var(--color-line-faint);
+  }
 }
 .report-card {
   display: flex;

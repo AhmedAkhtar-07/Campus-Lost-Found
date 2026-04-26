@@ -79,19 +79,7 @@ export default function ReportNew() {
         respondsToReportId:
           form.type === 'FOUND' && prefillId ? Number(prefillId) : null,
       }
-      const created = await reportsApi.create(body)
-      if (photos.length > 0) {
-        try {
-          await reportsApi.uploadPhotos(created.id, photos)
-        } catch (uploadErr) {
-          // Report was saved but photo upload failed — surface a soft warning
-          setError(
-            'Report created, but photos failed to upload: ' +
-            (uploadErr.response?.data?.message || 'unknown error') +
-            '. You can add them from the edit screen.'
-          )
-        }
-      }
+      const created = await reportsApi.create(body, photos)
       navigate(`/reports/${created.id}`, { replace: true })
     } catch (err) {
       const fields = err.response?.data?.fields

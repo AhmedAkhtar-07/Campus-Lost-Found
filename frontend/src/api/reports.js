@@ -12,10 +12,21 @@ export const reportsApi = {
   list: (params) => client.get('/reports', { params: clean(params) }).then((r) => r.data),
   mine: (params) => client.get('/reports/me', { params: clean(params) }).then((r) => r.data),
   get: (id) => client.get(`/reports/${id}`).then((r) => r.data),
-  create: (body) => client.post('/reports', body).then((r) => r.data),
+  create: (body, files = []) => {
+    const fd = new FormData()
+    fd.append('request', new Blob([JSON.stringify(body)], { type: 'application/json' }))
+    for (const f of files) fd.append('files', f)
+    return client.post('/reports', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then((r) => r.data)
+  },
   update: (id, body) => client.put(`/reports/${id}`, body).then((r) => r.data),
   setStatus: (id, status) =>
     client.patch(`/reports/${id}/status`, { status }).then((r) => r.data),
+  confirmReceipt: (id) =>
+    client.post(`/reports/${id}/confirm-receipt`).then((r) => r.data),
+  confirmHandover: (id) =>
+    client.post(`/reports/${id}/confirm-handover`).then((r) => r.data),
   uploadPhotos: (id, files) => {
     const fd = new FormData()
     for (const f of files) fd.append('files', f)

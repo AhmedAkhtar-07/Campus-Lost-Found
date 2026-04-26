@@ -4,7 +4,16 @@ import TopNav from '../components/TopNav'
 import StatusBadge from '../components/StatusBadge'
 import PhotoGallery from '../components/PhotoGallery'
 import { claimsApi, REJECT_REASONS } from '../api/claims'
-import { prettyEnum } from '../api/reports'
+import { prettyEnum, reportsApi } from '../api/reports'
+
+function effectiveClaimStatus(claim) {
+  // When the report has reached a terminal state, surface that on the claim view
+  // so users see "Completed" / "Cancelled" instead of stale "Accepted".
+  const rs = claim.report?.status
+  if (rs === 'RETURNED') return 'COMPLETED'
+  if (rs === 'CANCELLED') return 'CANCELLED'
+  return claim.status
+}
 
 export default function ClaimDetail() {
   const { id } = useParams()
@@ -53,6 +62,30 @@ export default function ClaimDetail() {
     }
   }
 
+  async function withdraw() {
+    if (!window.confirm('Withdraw this claim? You can submit a new claim later if the item is still active.')) return
+    setBusy(true)
+    try {
+      setClaim(await claimsApi.withdraw(id))
+    } catch (e) {
+      setError(e.response?.data?.message || 'Could not withdraw.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function markNotReceived() {
+    if (!window.confirm('Mark this as not received? The post will be cancelled and the deal closed.')) return
+    setBusy(true)
+    try {
+      setClaim(await claimsApi.markNotReceived(id))
+    } catch (e) {
+      setError(e.response?.data?.message || 'Could not mark as not received.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (loading) return <div className="page"><TopNav /><main className="container"><p className="italic-fancy muted">Loading…</p></main></div>
   if (!claim) return <div className="page"><TopNav /><main className="container"><div className="alert">{error}</div></main></div>
 
@@ -65,7 +98,7 @@ export default function ClaimDetail() {
 
           <div className="stack-sm">
             <div className="cluster">
-              <StatusBadge value={claim.status} />
+              <StatusBadge value={effectiveClaimStatus(claim)} />
               <span className="small muted">
                 {claim.isFinder ? 'Received claim' : 'Your claim'}
               </span>
@@ -147,6 +180,20 @@ export default function ClaimDetail() {
             </section>
           )}
 
+          {/* Claimant pending: allow withdrawing while not yet decided */}
+          {claim.isClaimant && claim.status === 'PENDING' && (
+            <section className="form-card">
+              <span className="eyebrow">Change of mind?</span>
+              <p className="muted small" style={{ marginTop: 4, marginBottom: 16 }}>
+                You can withdraw this claim while it's still pending. If the item is still active,
+                you'll be able to submit a new claim later.
+              </p>
+              <button className="btn btn--ghost btn--danger" onClick={withdraw} disabled={busy}>
+                Withdraw claim
+              </button>
+            </section>
+          )}
+
           {/* Contact reveal after acceptance */}
           {claim.status === 'ACCEPTED' && claim.contacts && (
             <section className="form-card">
@@ -165,6 +212,50 @@ export default function ClaimDetail() {
                   )}
                 </dd>
               </dl>
+            </section>
+          )}
+
+          {/* Parallel handover: claimant can confirm receipt at any time, or report not received. */}
+          {claim.status === 'ACCEPTED' && claim.isClaimant
+            && (claim.report.status === 'CLAIMED' || claim.report.status === 'AWAITING_RECEIPT') && (
+            <section className="form-card">
+              <span className="eyebrow">Handover</span>
+              <p className="muted small" style={{ marginTop: 4, marginBottom: 16 }}>
+                {claim.report.status === 'AWAITING_RECEIPT'
+                  ? `The finder marked this as handed over. Confirm receipt once the item is in your hands.`
+                  : `Once the item is in your hands, mark it as received. If something falls through, you can mark it as not received and the post will be cancelled.`}
+              </p>
+              <div className="cluster">
+                <button
+                  className="btn btn--pill" disabled={busy}
+                  onClick={async () => {
+                    if (!window.confirm('Confirm you have received this item?')) return
+                    setBusy(true)
+                    try {
+                      await reportsApi.confirmReceipt(claim.report.id)
+                      setClaim(await claimsApi.get(id))
+                    } catch (e) {
+                      setError(e.response?.data?.message || 'Could not confirm receipt.')
+                    } finally {
+                      setBusy(false)
+                    }
+                  }}
+                >
+                  Mark as received
+                </button>
+                <button className="btn btn--ghost btn--danger" onClick={markNotReceived} disabled={busy}>
+                  Mark as not received
+                </button>
+              </div>
+            </section>
+          )}
+
+          {claim.status === 'ACCEPTED' && claim.isFinder && claim.report.status === 'AWAITING_RECEIPT' && (
+            <section className="form-card">
+              <span className="eyebrow">Awaiting claimant confirmation</span>
+              <p className="muted small" style={{ marginTop: 4 }}>
+                You marked the item as handed over. The handover closes once {claim.claimant.name} confirms receipt.
+              </p>
             </section>
           )}
 

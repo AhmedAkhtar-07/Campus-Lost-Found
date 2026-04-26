@@ -29,7 +29,7 @@ export default function MyClaims() {
             <span className="eyebrow">My claims</span>
             <h1 className="display">My <span className="italic-fancy">claims</span></h1>
             <p className="muted">
-              Claims you've sent on found items, and claims others have sent on items you found.
+              Items you're trying to claim back, and people who want to claim items you found.
             </p>
           </div>
 
@@ -37,14 +37,16 @@ export default function MyClaims() {
             <button
               onClick={() => setTab('incoming')}
               className={`chip ${tab === 'incoming' ? 'chip--active' : ''}`}
+              title="People who submitted claims on the items you reported as found"
             >
-              Received ({incoming.length})
+              Claims on my finds ({incoming.length})
             </button>
             <button
               onClick={() => setTab('outgoing')}
               className={`chip ${tab === 'outgoing' ? 'chip--active' : ''}`}
+              title="Items you found on the feed and submitted a claim for"
             >
-              Sent ({outgoing.length})
+              My claim requests ({outgoing.length})
             </button>
           </div>
 
@@ -55,12 +57,12 @@ export default function MyClaims() {
           ) : items.length === 0 ? (
             <div className="empty-state">
               <p className="display" style={{ fontSize: 'var(--fs-lg)' }}>
-                {tab === 'incoming' ? 'No claims received yet.' : "You haven't claimed anything yet."}
+                {tab === 'incoming' ? 'No one has claimed your found items yet.' : "You haven't claimed anything yet."}
               </p>
               <p className="muted">
                 {tab === 'incoming'
-                  ? 'When someone claims an item you reported as found, it shows up here.'
-                  : 'Browse found items and claim the ones you recognise.'}
+                  ? 'When someone thinks an item you found is theirs and submits a claim, it shows up here for you to accept or reject.'
+                  : 'Browse the feed for found items that look like yours and submit a claim to get them back.'}
               </p>
             </div>
           ) : (
@@ -74,7 +76,11 @@ export default function MyClaims() {
                   )}
                   <div className="claim-row__body">
                     <div className="cluster" style={{ gap: 8 }}>
-                      <StatusBadge value={c.status} />
+                      <StatusBadge value={
+                        c.reportStatus === 'RETURNED' ? 'COMPLETED'
+                        : c.reportStatus === 'CANCELLED' ? 'CANCELLED'
+                        : c.status
+                      } />
                       <span className="small muted">
                         {new Date(c.createdAt).toLocaleDateString()}
                       </span>
@@ -82,8 +88,8 @@ export default function MyClaims() {
                     <p className="claim-row__title">{c.reportTitle}</p>
                     <p className="small muted">
                       {tab === 'incoming'
-                        ? <>Claim by <strong>{c.claimantName}</strong></>
-                        : <>Sent to <strong>{c.finderName}</strong></>}
+                        ? <><strong>{c.claimantName}</strong> says it's theirs</>
+                        : <>You're claiming this from <strong>{c.finderName}</strong></>}
                     </p>
                   </div>
                 </Link>

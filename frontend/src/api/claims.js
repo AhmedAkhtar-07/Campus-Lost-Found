@@ -9,6 +9,8 @@ export const claimsApi = {
   get: (id) => client.get(`/claims/${id}`).then((r) => r.data),
   accept: (id) => client.post(`/claims/${id}/accept`).then((r) => r.data),
   reject: (id, reason) => client.post(`/claims/${id}/reject`, { reason }).then((r) => r.data),
+  withdraw: (id) => client.post(`/claims/${id}/withdraw`).then((r) => r.data),
+  markNotReceived: (id) => client.post(`/claims/${id}/not-received`).then((r) => r.data),
 }
 
 export const REJECT_REASONS = [

@@ -68,6 +68,8 @@ export default function Register() {
                   required
                   autoComplete="email"
                   placeholder="Enter your e-mail"
+                  pattern="^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$"
+                  title="Enter a valid email like name@example.com"
                 />
               </div>
 

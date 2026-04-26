@@ -46,8 +46,7 @@ public class LostFoundReport {
     @Column(nullable = false, length = 30)
     private ItemCategory category;
 
-    @Lob
-    @Column(nullable = false, columnDefinition = "TEXT")
+    @Column(nullable = false, length = 4000)
     private String description;
 
     @Column(nullable = false, length = 200)

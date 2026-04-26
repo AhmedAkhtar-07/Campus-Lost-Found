@@ -21,6 +21,10 @@ public interface LostFoundReportRepository
 
     boolean existsByOwner_IdAndRespondsToReportId(Long ownerId, Long respondsToReportId);
 
+    boolean existsByOwner_IdAndRespondsToReportIdAndStatusNotIn(
+        Long ownerId, Long respondsToReportId, List<ReportStatus> excludedStatuses
+    );
+
     List<LostFoundReport> findByRespondsToReportIdAndStatusOrderByCreatedAtDesc(
         Long respondsToReportId, ReportStatus status
     );

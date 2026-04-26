@@ -13,6 +13,10 @@ public interface ClaimRequestRepository extends JpaRepository<ClaimRequest, Long
 
     List<ClaimRequest> findByFoundReport_Owner_IdOrderByCreatedAtDesc(Long ownerId);
 
+    List<ClaimRequest> findByFoundReport_Owner_IdAndStatusNotOrderByCreatedAtDesc(
+        Long ownerId, ClaimStatus excludedStatus
+    );
+
     List<ClaimRequest> findByClaimant_IdOrderByCreatedAtDesc(Long claimantId);
 
     List<ClaimRequest> findByFoundReport_IdAndStatus(Long foundReportId, ClaimStatus status);

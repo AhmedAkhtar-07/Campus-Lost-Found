@@ -44,6 +44,7 @@ export default function Home() {
 }
 
 function StudentDashboard() {
+  const { user } = useAuth()
   const [pendingClaims, setPendingClaims] = useState([])
   const [pendingOffers, setPendingOffers] = useState([])
   const [tradesToConfirm, setTradesToConfirm] = useState([])
@@ -79,24 +80,26 @@ function StudentDashboard() {
     return () => { cancelled = true }
   }, [])
 
-  const recentMixed = useMemo(() => {
+  const { mineRecent, othersRecent } = useMemo(() => {
     const mapped = [
       ...recentReports.map((r) => ({
         kind: r.type === 'LOST' ? 'Lost' : 'Found',
         id: r.id, link: `/reports/${r.id}`,
         title: r.title, thumb: r.photoUrls?.[0], category: r.category,
-        ownerName: r.ownerName, createdAt: r.createdAt,
+        ownerId: r.ownerId, ownerName: r.ownerName, createdAt: r.createdAt,
       })),
       ...recentListings.map((l) => ({
         kind: 'Barter',
         id: `b${l.id}`, link: `/barter/${l.id}`,
         title: l.title, thumb: l.photoUrls?.[0], category: l.category,
-        ownerName: l.ownerName, createdAt: l.createdAt,
+        ownerId: l.ownerId, ownerName: l.ownerName, createdAt: l.createdAt,
       })),
     ]
     mapped.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-    return mapped.slice(0, 6)
-  }, [recentReports, recentListings])
+    const mine = mapped.filter((m) => m.ownerId === user.id).slice(0, 6)
+    const others = mapped.filter((m) => m.ownerId !== user.id).slice(0, 6)
+    return { mineRecent: mine, othersRecent: others }
+  }, [recentReports, recentListings, user.id])
 
   const totalPending = pendingClaims.length + pendingOffers.length + tradesToConfirm.length
 
@@ -150,45 +153,68 @@ function StudentDashboard() {
         </section>
       )}
 
-      <section>
-        <div className="cluster" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
-          <span className="eyebrow">Recent on campus</span>
-          <Link to="/browse" className="small">All items →</Link>
-        </div>
-
-        {recentMixed.length === 0 ? (
-          <div className="form-card">
-            <p className="muted">
-              Nothing here yet. Post a <Link to="/reports/new?type=LOST">lost</Link> or{' '}
-              <Link to="/reports/new?type=FOUND">found</Link> report, or list something
-              for <Link to="/barter/new">barter</Link>.
-            </p>
-          </div>
-        ) : (
-          <div className="report-grid">
-            {recentMixed.map((m) => (
-              <Link key={m.id} to={m.link} className="report-card">
-                {m.thumb && (
-                  <div className="report-card__thumb">
-                    <img src={m.thumb} alt="" />
-                  </div>
-                )}
-                <div className="report-card__body">
-                  <div className="cluster" style={{ gap: 8 }}>
-                    <StatusBadge value={m.kind === 'Lost' ? 'LOST' : m.kind === 'Found' ? 'FOUND' : 'AGREED'} label={m.kind} />
-                    <span className="badge badge--muted">{prettyEnum(m.category)}</span>
-                  </div>
-                  <p className="report-card__title">{m.title}</p>
-                  <p className="small muted">
-                    {m.ownerName} · {timeAgo(m.createdAt)}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
+      <div className="home-recent-cols">
+        {mineRecent.length > 0 && (
+          <section className="home-recent-col">
+            <div className="cluster" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
+              <span className="eyebrow">Your recent posts</span>
+              <Link to="/me/reports" className="small">All yours →</Link>
+            </div>
+            <div className="report-grid report-grid--single">
+              {mineRecent.map((m) => (
+                <RecentCard key={m.id} item={m} />
+              ))}
+            </div>
+          </section>
         )}
-      </section>
+
+        <section className="home-recent-col">
+          <div className="cluster" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
+            <span className="eyebrow">Recent on campus</span>
+            <Link to="/browse" className="small">All items →</Link>
+          </div>
+
+          {othersRecent.length === 0 ? (
+            <div className="form-card">
+              <p className="muted">
+                Nothing from others yet. Post a <Link to="/reports/new?type=LOST">lost</Link> or{' '}
+                <Link to="/reports/new?type=FOUND">found</Link> report, or list something
+                for <Link to="/barter/new">barter</Link>.
+              </p>
+            </div>
+          ) : (
+            <div className="report-grid report-grid--single">
+              {othersRecent.map((m) => (
+                <RecentCard key={m.id} item={m} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
+  )
+}
+
+function RecentCard({ item: m }) {
+  return (
+    <Link to={m.link} className="report-card">
+      {m.thumb && (
+        <div className="report-card__thumb">
+          <img src={m.thumb} alt="" />
+        </div>
+      )}
+      <div className="report-card__body">
+        <div className="cluster" style={{ gap: 8 }}>
+          <StatusBadge
+            value={m.kind === 'Lost' ? 'LOST' : m.kind === 'Found' ? 'FOUND' : 'AGREED'}
+            label={m.kind}
+          />
+          <span className="badge badge--muted">{prettyEnum(m.category)}</span>
+        </div>
+        <p className="report-card__title">{m.title}</p>
+        <p className="small muted">{m.ownerName} · {timeAgo(m.createdAt)}</p>
+      </div>
+    </Link>
   )
 }
 

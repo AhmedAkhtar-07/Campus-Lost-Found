@@ -103,20 +103,21 @@ public record ReportDetailResponse(
         ClaimStatus viewerClaimStatus,
         Long auctionId
     ) {
+        boolean accepted = viewerClaimStatus == ClaimStatus.ACCEPTED;
         return new ReportDetailResponse(
             ReportResponse.from(r),
             false,
             viewerHasResponded,
             viewerClaimStatus,
-            viewerClaimStatus == ClaimStatus.ACCEPTED,
+            accepted,
             List.of(),
             List.of(),
             List.of(),
             List.of(),
             false,
             auctionId,
-            null,
-            null
+            accepted ? r.getOwner().getEmail() : null,
+            accepted ? r.getContactPhone() : null
         );
     }
 }

@@ -86,7 +86,10 @@ public class ClaimService {
 
     @Transactional(readOnly = true)
     public List<ClaimSummary> incoming(User finder) {
-        return claimRepository.findByFoundReport_Owner_IdOrderByCreatedAtDesc(finder.getId())
+        // Withdrawn claims hidden from the finder — claimant retracted, finder
+        // shouldn't see something they never had to act on.
+        return claimRepository
+            .findByFoundReport_Owner_IdAndStatusNotOrderByCreatedAtDesc(finder.getId(), ClaimStatus.WITHDRAWN)
             .stream().map(ClaimSummary::from).toList();
     }
 
@@ -153,6 +156,66 @@ public class ClaimService {
         );
 
         return ClaimDetailResponse.from(c, true, false);
+    }
+
+    /** Claimant withdraws their own PENDING claim. Frees them up to re-claim later. */
+    @Transactional
+    public ClaimDetailResponse withdraw(Long claimId, User claimant) {
+        ClaimRequest c = claimRepository.findById(claimId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Claim not found."));
+        if (!c.getClaimant().getId().equals(claimant.getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only the claimant can withdraw this claim.");
+        }
+        if (c.getStatus() != ClaimStatus.PENDING) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                "You can only withdraw a pending claim. This one is " + c.getStatus().name().toLowerCase() + ".");
+        }
+        c.setStatus(ClaimStatus.WITHDRAWN);
+        c.setRespondedAt(Instant.now());
+
+        notifications.notify(
+            c.getFoundReport().getOwner(),
+            NotificationType.CLAIM_WITHDRAWN,
+            "Claim withdrawn on \"" + c.getFoundReport().getTitle() + "\"",
+            claimant.getName() + " withdrew their claim.",
+            "/reports/" + c.getFoundReport().getId()
+        );
+        return ClaimDetailResponse.from(c, false, true);
+    }
+
+    /**
+     * Claimant marks an accepted claim as "not received" — handover fell through.
+     * Cancels the report and closes the claim. Only allowed before the claimant
+     * has confirmed receipt, since after that the deal is done.
+     */
+    @Transactional
+    public ClaimDetailResponse markNotReceived(Long claimId, User claimant) {
+        ClaimRequest c = claimRepository.findById(claimId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Claim not found."));
+        if (!c.getClaimant().getId().equals(claimant.getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only the claimant can mark this as not received.");
+        }
+        if (c.getStatus() != ClaimStatus.ACCEPTED) {
+            throw new ApiException(HttpStatus.CONFLICT, "Only an accepted claim can be marked not received.");
+        }
+        if (c.getClaimantConfirmedAt() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "You already confirmed receipt — cannot reverse.");
+        }
+        LostFoundReport report = c.getFoundReport();
+        if (report.getStatus() == ReportStatus.RETURNED) {
+            throw new ApiException(HttpStatus.CONFLICT, "Handover is already complete.");
+        }
+        report.setStatus(ReportStatus.CANCELLED);
+        c.setRespondedAt(Instant.now());
+
+        notifications.notify(
+            report.getOwner(),
+            NotificationType.HANDOVER_FAILED,
+            "Handover failed: \"" + report.getTitle() + "\"",
+            claimant.getName() + " reported they did not receive the item. The post is now cancelled.",
+            "/reports/" + report.getId()
+        );
+        return ClaimDetailResponse.from(c, false, true);
     }
 
     /** UC-06 alternate: finder rejects with a hard-coded reason. */

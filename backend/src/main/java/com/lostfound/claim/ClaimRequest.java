@@ -17,20 +17,16 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+// No unique constraint on (claimant_id, found_report_id) — withdrawn claims
+// must allow the same claimant to submit again. App-level check enforces no
+// duplicate PENDING/ACCEPTED claim from the same person.
 @Entity
-@Table(
-    name = "claim_requests",
-    uniqueConstraints = @UniqueConstraint(
-        name = "uq_claim_per_claimant_report",
-        columnNames = {"claimant_id", "found_report_id"}
-    )
-)
+@Table(name = "claim_requests")
 public class ClaimRequest {
 
     @Id
@@ -66,6 +62,14 @@ public class ClaimRequest {
     @Column(name = "responded_at")
     private Instant respondedAt;
 
+    /** Set when the finder confirms they've handed the item over. */
+    @Column(name = "finder_confirmed_at")
+    private Instant finderConfirmedAt;
+
+    /** Set when the claimant confirms they've received the item. */
+    @Column(name = "claimant_confirmed_at")
+    private Instant claimantConfirmedAt;
+
     @PrePersist
     void onCreate() { createdAt = Instant.now(); }
 
@@ -91,4 +95,10 @@ public class ClaimRequest {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getRespondedAt() { return respondedAt; }
     public void setRespondedAt(Instant respondedAt) { this.respondedAt = respondedAt; }
+
+    public Instant getFinderConfirmedAt() { return finderConfirmedAt; }
+    public void setFinderConfirmedAt(Instant t) { this.finderConfirmedAt = t; }
+
+    public Instant getClaimantConfirmedAt() { return claimantConfirmedAt; }
+    public void setClaimantConfirmedAt(Instant t) { this.claimantConfirmedAt = t; }
 }

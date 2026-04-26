@@ -188,10 +188,38 @@ export default function ReportDetail() {
           {!data.isOwner && isStudent && r.type === 'FOUND' && viewerClaimStatus === 'ACCEPTED' && (
             <section className="form-card">
               <span className="eyebrow">Your claim was accepted</span>
-              <p className="muted small" style={{ marginTop: 8, marginBottom: 12 }}>
-                Contact details have been shared on your claim page. Use them to arrange the handover.
-              </p>
-              <Link to="/me/claims" className="btn btn--pill btn--sm">Go to my claim</Link>
+              {r.status === 'AWAITING_RECEIPT' ? (
+                <>
+                  <p className="muted small" style={{ marginTop: 8, marginBottom: 12 }}>
+                    The finder marked this as handed over. Once you have the item in hand, confirm receipt to close the loop.
+                  </p>
+                  <button
+                    className="btn btn--pill btn--sm" disabled={busy}
+                    onClick={async () => {
+                      if (!window.confirm('Confirm you have received this item?')) return
+                      try {
+                        setBusy(true)
+                        await reportsApi.confirmReceipt(r.id)
+                        const fresh = await reportsApi.get(r.id)
+                        setData(fresh)
+                      } catch (e) {
+                        setError(e.response?.data?.message || 'Could not confirm receipt.')
+                      } finally {
+                        setBusy(false)
+                      }
+                    }}
+                  >
+                    Mark as received
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="muted small" style={{ marginTop: 8, marginBottom: 12 }}>
+                    Contact details are shared below and on your claim page. Once you have the item, the finder will mark it as handed over and you'll confirm receipt.
+                  </p>
+                  <Link to="/me/claims" className="btn btn--ghost btn--sm">Go to my claim</Link>
+                </>
+              )}
             </section>
           )}
 
@@ -246,6 +274,20 @@ export default function ReportDetail() {
             </section>
           )}
 
+          {/* Accepted claimant: see finder's contact directly here */}
+          {!data.isOwner && data.viewerIsAcceptedClaimant && (data.contactEmail || data.contactPhone) && (
+            <section className="form-card">
+              <span className="eyebrow">Finder's contact</span>
+              <p className="muted small" style={{ marginTop: 8 }}>
+                Your claim was accepted. Use these details to arrange the handover.
+              </p>
+              <dl className="kv" style={{ marginTop: 12 }}>
+                {data.contactEmail && (<><dt>Email</dt><dd>{data.contactEmail}</dd></>)}
+                {data.contactPhone && (<><dt>Phone</dt><dd>{data.contactPhone}</dd></>)}
+              </dl>
+            </section>
+          )}
+
           {data.isOwner && data.verificationQuestions?.length > 0 && (
             <section className="form-card">
               <span className="eyebrow">Your verification questions (private)</span>
@@ -276,7 +318,7 @@ export default function ReportDetail() {
           )}
 
 
-          {canManage && (r.status === 'ACTIVE' || r.status === 'CLAIMED') && (() => {
+          {canManage && (r.status === 'ACTIVE' || r.status === 'CLAIMED' || r.status === 'AWAITING_RECEIPT') && (() => {
             const ageDays = r.createdAt
               ? (Date.now() - new Date(r.createdAt).getTime()) / (1000 * 60 * 60 * 24)
               : 0
@@ -289,7 +331,12 @@ export default function ReportDetail() {
               <span className="eyebrow">Manage</span>
               {r.status === 'CLAIMED' && (
                 <p className="muted small" style={{ marginTop: 8 }}>
-                  Claim accepted. Once you've met the owner and handed over the item, mark it below.
+                  Claim accepted. Once you've handed the item over, mark it below — the claimant will then confirm receipt.
+                </p>
+              )}
+              {r.status === 'AWAITING_RECEIPT' && (
+                <p className="muted small" style={{ marginTop: 8 }}>
+                  You marked this as handed over. Waiting for the claimant to confirm receipt.
                 </p>
               )}
               {editLocked && r.status === 'ACTIVE' && (
@@ -300,28 +347,31 @@ export default function ReportDetail() {
                 </p>
               )}
               {(() => {
-                const canMarkReturned = r.type === 'FOUND'
-                  ? r.status === 'CLAIMED'
-                  : r.status === 'ACTIVE'
-                const canCancel = r.status === 'ACTIVE' || r.status === 'CLAIMED'
+                const isFinderHandover = r.type === 'FOUND' && r.status === 'CLAIMED'
+                const isLostRecover = r.type === 'LOST' && r.status === 'ACTIVE'
+                const canCancel = r.status === 'ACTIVE' || r.status === 'CLAIMED' || r.status === 'AWAITING_RECEIPT'
                 return (
               <div className="cluster" style={{ marginTop: 12 }}>
                 {!editLocked && (
                   <Link to={`/reports/${r.id}/edit`} className="btn btn--ghost btn--sm">Edit details</Link>
                 )}
-                {canMarkReturned && (
+                {isFinderHandover && (
                   <button
                     className="btn btn--sm" disabled={busy}
                     onClick={() =>
-                      setStatus(
-                        'RETURNED',
-                        r.type === 'FOUND'
-                          ? 'Confirm the item has been handed over to its owner?'
-                          : 'Confirm you have recovered your item?'
-                      )
+                      setStatus('AWAITING_RECEIPT',
+                        'Confirm you\'ve handed the item over? The claimant will be asked to confirm receipt.')
                     }
                   >
-                    {r.type === 'FOUND' ? 'Mark as handed over' : 'Mark as recovered'}
+                    Mark as handed over
+                  </button>
+                )}
+                {isLostRecover && (
+                  <button
+                    className="btn btn--sm" disabled={busy}
+                    onClick={() => setStatus('RETURNED', 'Confirm you have recovered your item?')}
+                  >
+                    Mark as recovered
                   </button>
                 )}
                 {canCancel && (
@@ -329,7 +379,7 @@ export default function ReportDetail() {
                     className="btn btn--ghost btn--sm" disabled={busy}
                     onClick={() => setStatus(
                       'CANCELLED',
-                      r.status === 'CLAIMED'
+                      r.status === 'CLAIMED' || r.status === 'AWAITING_RECEIPT'
                         ? 'Cancel this report? The accepted claimant will be notified that the handover fell through.'
                         : 'Cancel this report? It will be hidden from the feed.'
                     )}

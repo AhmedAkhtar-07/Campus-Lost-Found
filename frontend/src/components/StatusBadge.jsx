@@ -1,35 +1,42 @@
 import { prettyEnum } from '../api/reports'
 
 const TONE = {
-  ACTIVE: 'badge--ink',
-  CLAIMED: 'badge--ink',
+  // Active / in-progress / accepted → green (success)
+  ACTIVE: 'badge--success',
+  CLAIMED: 'badge--success',
+  AWAITING_RECEIPT: 'badge--success',
+  IN_AUCTION: 'badge--success',
+  AGREED: 'badge--success',
+  LIVE: 'badge--success',
+  PENDING: 'badge--success',
+  ACCEPTED: 'badge--success',
+  // Done → green (terminal success)
   RETURNED: 'badge--success',
-  CANCELLED: 'badge--muted',
-  EXPIRED: 'badge--muted',
-  IN_AUCTION: 'badge--ink',
-  AGREED: 'badge--ink',
   COMPLETED: 'badge--success',
-  LIVE: 'badge--ink',
-  ENDED: 'badge--ink',
   PAID: 'badge--success',
+  ENDED: 'badge--success',
+  // Negative outcomes → red (danger)
+  CANCELLED: 'badge--danger',
+  EXPIRED: 'badge--danger',
+  REJECTED: 'badge--danger',
+  WITHDRAWN: 'badge--danger',
+  // Item type (categorical, not a status) → neutral ink
   LOST: 'badge--ink',
   FOUND: 'badge--ink',
-  PENDING: 'badge--ink',
-  ACCEPTED: 'badge--success',
-  REJECTED: 'badge--muted',
-  WITHDRAWN: 'badge--muted',
 }
 
 // Friendlier display labels (enum stays the same on the wire).
+// Terminal "both-sides-done" states unify under "Completed" so users always know it's wrapped up.
 const LABEL = {
   CLAIMED: 'Claim accepted',
-  RETURNED: 'Handed over',
+  AWAITING_RECEIPT: 'Awaiting receipt',
+  RETURNED: 'Completed',
   IN_AUCTION: 'In auction',
   AGREED: 'Trade agreed',
   COMPLETED: 'Completed',
   LIVE: 'Live',
   ENDED: 'Auction ended',
-  PAID: 'Paid',
+  PAID: 'Completed',
 }
 
 export default function StatusBadge({ value, label }) {

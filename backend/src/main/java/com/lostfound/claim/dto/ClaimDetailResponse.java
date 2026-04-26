@@ -3,6 +3,7 @@ package com.lostfound.claim.dto;
 import com.lostfound.claim.ClaimRequest;
 import com.lostfound.claim.ClaimStatus;
 import com.lostfound.claim.RejectReason;
+import com.lostfound.lostfound.ReportStatus;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -25,7 +26,7 @@ public record ClaimDetailResponse(
 ) {
     public record QuestionAnswer(String question, String answer) {}
     public record Party(Long id, String name) {}
-    public record ReportSnapshot(Long id, String title, String location, List<String> photoUrls) {}
+    public record ReportSnapshot(Long id, String title, String location, List<String> photoUrls, ReportStatus status) {}
     public record ContactExchange(
         String claimantEmail,
         String finderEmail,
@@ -66,7 +67,7 @@ public record ClaimDetailResponse(
             c.getRespondedAt(),
             isFinder,
             isClaimant,
-            new ReportSnapshot(report.getId(), report.getTitle(), report.getLocation(), photoUrls),
+            new ReportSnapshot(report.getId(), report.getTitle(), report.getLocation(), photoUrls, report.getStatus()),
             new Party(claimant.getId(), claimant.getName()),
             new Party(owner.getId(), owner.getName()),
             qa,

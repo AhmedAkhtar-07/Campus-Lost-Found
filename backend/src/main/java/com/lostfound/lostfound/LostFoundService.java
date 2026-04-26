@@ -63,7 +63,20 @@ public class LostFoundService {
     }
 
     @Transactional
-    public ReportResponse create(ReportRequest request, User owner) {
+    public ReportResponse create(ReportRequest request, List<MultipartFile> files, User owner) {
+        boolean isFound = request.type() == ReportType.FOUND;
+        List<MultipartFile> photos = files == null ? List.of()
+            : files.stream().filter(f -> f != null && !f.isEmpty()).toList();
+
+        if (isFound && photos.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                "FOUND reports require at least one photo.");
+        }
+        if (photos.size() > MAX_PHOTOS) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                "A report can have at most " + MAX_PHOTOS + " photos.");
+        }
+
         LostFoundReport r = new LostFoundReport();
         r.setOwner(owner);
         r.setType(request.type());
@@ -77,7 +90,7 @@ public class LostFoundService {
         r.setStatus(ReportStatus.ACTIVE);
 
         LostFoundReport respondsTo = null;
-        if (request.type() == ReportType.FOUND) {
+        if (isFound) {
             r.setVerificationQuestions(validateFoundQuestions(request.verificationQuestions()));
             if (request.respondsToReportId() != null) {
                 respondsTo = reportRepository.findById(request.respondsToReportId())
@@ -92,6 +105,11 @@ public class LostFoundService {
         }
 
         LostFoundReport saved = reportRepository.save(r);
+
+        for (MultipartFile f : photos) {
+            String filename = storageService.saveReportPhoto(saved.getId(), f);
+            saved.getPhotos().add(filename);
+        }
 
         if (respondsTo != null) {
             notifications.notify(
@@ -261,8 +279,12 @@ public class LostFoundService {
         ClaimStatus viewerClaimStatus = null;
         if (viewer != null) {
             if (r.getType() == ReportType.LOST) {
+                // Only count live responses — if a previous found-response was cancelled
+                // or rejected, the user should be able to post a fresh one.
                 viewerHasResponded = reportRepository
-                    .existsByOwner_IdAndRespondsToReportId(viewer.getId(), r.getId());
+                    .existsByOwner_IdAndRespondsToReportIdAndStatusNotIn(
+                        viewer.getId(), r.getId(),
+                        List.of(ReportStatus.CANCELLED, ReportStatus.EXPIRED));
             } else if (r.getType() == ReportType.FOUND) {
                 viewerClaimStatus = claimRepository
                     .findByFoundReport_IdAndClaimant_Id(r.getId(), viewer.getId())
@@ -310,25 +332,27 @@ public class LostFoundService {
     public ReportResponse updateStatus(Long id, ReportStatus newStatus, User currentUser) {
         LostFoundReport r = mustOwn(id, currentUser);
         ReportStatus previous = r.getStatus();
+
+        // FOUND-with-claim flows now use the parallel handover endpoints, not this PATCH.
+        // This endpoint stays for: LOST recovery, cancellation at any stage.
+        if (r.getType() == ReportType.FOUND && newStatus == ReportStatus.RETURNED) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                "Use the handover confirmation endpoints for FOUND items, not direct status update.");
+        }
+
         validateTransition(previous, newStatus);
         r.setStatus(newStatus);
 
-        // Notify the accepted claimant when a CLAIMED report is handed over or cancelled.
-        if (previous == ReportStatus.CLAIMED &&
-            (newStatus == ReportStatus.RETURNED || newStatus == ReportStatus.CANCELLED)) {
+        // Notify accepted claimant on cancellation while a handover was in progress.
+        if ((previous == ReportStatus.CLAIMED || previous == ReportStatus.AWAITING_RECEIPT)
+            && newStatus == ReportStatus.CANCELLED) {
             claimRepository
                 .findByFoundReport_IdAndStatus(r.getId(), ClaimStatus.ACCEPTED)
                 .stream().findFirst().ifPresent(accepted -> {
-                    NotificationType t = newStatus == ReportStatus.RETURNED
-                        ? NotificationType.REPORT_RETURNED
-                        : NotificationType.REPORT_CANCELLED;
-                    String title = newStatus == ReportStatus.RETURNED
-                        ? "Handed over: \"" + r.getTitle() + "\""
-                        : "Cancelled: \"" + r.getTitle() + "\"";
-                    String body = newStatus == ReportStatus.RETURNED
-                        ? "The finder marked this item as handed over to you."
-                        : "The finder cancelled this report.";
-                    notifications.notify(accepted.getClaimant(), t, title, body,
+                    notifications.notify(accepted.getClaimant(),
+                        NotificationType.REPORT_CANCELLED,
+                        "Cancelled: \"" + r.getTitle() + "\"",
+                        "The finder cancelled this report.",
                         "/claims/" + accepted.getId());
                 });
         }
@@ -336,18 +360,95 @@ public class LostFoundService {
         return ReportResponse.from(r);
     }
 
+    /**
+     * Parallel two-sided handover. Either party (finder or claimant) can confirm independently
+     * in any order. The report transitions:
+     *   CLAIMED  → AWAITING_RECEIPT  (when first party confirms)
+     *   AWAITING_RECEIPT → RETURNED  (when second party confirms — handover complete)
+     */
+    @Transactional
+    public ReportResponse confirmHandover(Long reportId, User actor, boolean asFinder) {
+        LostFoundReport r = reportRepository.findById(reportId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Report not found."));
+        if (r.getType() != ReportType.FOUND) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                "Handover confirmation only applies to FOUND reports.");
+        }
+        if (r.getStatus() != ReportStatus.CLAIMED && r.getStatus() != ReportStatus.AWAITING_RECEIPT) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                "Handover can only be confirmed while the report is CLAIMED or AWAITING_RECEIPT.");
+        }
+        ClaimRequest accepted = claimRepository
+            .findByFoundReport_IdAndStatus(r.getId(), ClaimStatus.ACCEPTED)
+            .stream().findFirst()
+            .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT,
+                "No accepted claim found for this report."));
+
+        if (asFinder) {
+            if (!r.getOwner().getId().equals(actor.getId())) {
+                throw new ApiException(HttpStatus.FORBIDDEN,
+                    "Only the finder (report owner) can confirm handover.");
+            }
+            if (accepted.getFinderConfirmedAt() != null) {
+                throw new ApiException(HttpStatus.CONFLICT, "You already confirmed the handover.");
+            }
+            accepted.setFinderConfirmedAt(java.time.Instant.now());
+        } else {
+            if (!accepted.getClaimant().getId().equals(actor.getId())) {
+                throw new ApiException(HttpStatus.FORBIDDEN,
+                    "Only the accepted claimant can confirm receipt.");
+            }
+            if (accepted.getClaimantConfirmedAt() != null) {
+                throw new ApiException(HttpStatus.CONFLICT, "You already confirmed receipt.");
+            }
+            accepted.setClaimantConfirmedAt(java.time.Instant.now());
+        }
+
+        boolean bothDone = accepted.getFinderConfirmedAt() != null
+                        && accepted.getClaimantConfirmedAt() != null;
+        if (bothDone) {
+            r.setStatus(ReportStatus.RETURNED);
+            User otherParty = asFinder ? accepted.getClaimant() : r.getOwner();
+            notifications.notify(otherParty,
+                NotificationType.REPORT_RETURNED,
+                "Completed: \"" + r.getTitle() + "\"",
+                actor.getName() + " also confirmed. Handover is now complete.",
+                asFinder ? ("/claims/" + accepted.getId()) : ("/reports/" + r.getId()));
+        } else {
+            r.setStatus(ReportStatus.AWAITING_RECEIPT);
+            User otherParty = asFinder ? accepted.getClaimant() : r.getOwner();
+            String title = asFinder
+                ? "Confirm receipt: \"" + r.getTitle() + "\""
+                : "Confirm handover: \"" + r.getTitle() + "\"";
+            String body = asFinder
+                ? "The finder marked this as handed over. Confirm you've received it to close the loop."
+                : "The claimant marked this as received. Confirm you've handed it over to close the loop.";
+            notifications.notify(otherParty,
+                NotificationType.REPORT_RETURNED,
+                title, body,
+                asFinder ? ("/claims/" + accepted.getId()) : ("/reports/" + r.getId()));
+        }
+        return ReportResponse.from(r);
+    }
+
     private void validateTransition(ReportStatus current, ReportStatus next) {
         // Allowed transitions:
-        //   ACTIVE  → RETURNED  (item resolved manually)
-        //   ACTIVE  → CANCELLED (owner withdraws)
-        //   CLAIMED → RETURNED  (claim accepted, item handed over)
-        //   CLAIMED → CANCELLED (accepted claim fell through)
-        // IN_AUCTION / EXPIRED reserved for later slices.
+        //   ACTIVE            → RETURNED         (LOST resolved manually by owner)
+        //   ACTIVE            → CANCELLED        (owner withdraws)
+        //   CLAIMED           → AWAITING_RECEIPT (finder marks FOUND as handed over; claimant must confirm)
+        //   CLAIMED           → RETURNED         (LOST flow direct close, no claimant confirmation needed)
+        //   CLAIMED           → CANCELLED        (accepted claim fell through)
+        //   AWAITING_RECEIPT  → CANCELLED        (handover fell through after finder marked it)
+        //   AWAITING_RECEIPT  → RETURNED  is done via confirmReceiptAsClaimant, not this path.
         boolean ok =
             (current == ReportStatus.ACTIVE
                 && (next == ReportStatus.RETURNED || next == ReportStatus.CANCELLED))
          || (current == ReportStatus.CLAIMED
-                && (next == ReportStatus.RETURNED || next == ReportStatus.CANCELLED));
+                && (next == ReportStatus.AWAITING_RECEIPT
+                 || next == ReportStatus.RETURNED
+                 || next == ReportStatus.CANCELLED))
+         || (current == ReportStatus.AWAITING_RECEIPT
+                && next == ReportStatus.CANCELLED);
         if (!ok) {
             throw new ApiException(HttpStatus.CONFLICT,
                 "Status transition " + current + " → " + next + " is not allowed.");

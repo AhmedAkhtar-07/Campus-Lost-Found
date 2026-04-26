@@ -84,4 +84,22 @@ public class ClaimController {
     ) {
         return ResponseEntity.ok(service.reject(id, request.reason(), principal.getUser()));
     }
+
+    // Claimant withdraws a PENDING claim. Re-claim allowed afterwards.
+    @PostMapping("/api/claims/{id}/withdraw")
+    public ResponseEntity<ClaimDetailResponse> withdraw(
+        @PathVariable Long id,
+        @AuthenticationPrincipal AppUserDetails principal
+    ) {
+        return ResponseEntity.ok(service.withdraw(id, principal.getUser()));
+    }
+
+    // Claimant signals item was not received after acceptance — cancels the report.
+    @PostMapping("/api/claims/{id}/not-received")
+    public ResponseEntity<ClaimDetailResponse> markNotReceived(
+        @PathVariable Long id,
+        @AuthenticationPrincipal AppUserDetails principal
+    ) {
+        return ResponseEntity.ok(service.markNotReceived(id, principal.getUser()));
+    }
 }

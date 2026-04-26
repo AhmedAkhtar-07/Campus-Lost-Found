@@ -5,6 +5,8 @@ public enum NotificationType {
     CLAIM_ACCEPTED,        // → claimant: your claim was accepted
     CLAIM_REJECTED,        // → claimant: your claim was rejected
     CLAIM_AUTO_REJECTED,   // → sibling claimants when another claim was accepted first
+    CLAIM_WITHDRAWN,       // → finder: claimant withdrew a pending claim
+    HANDOVER_FAILED,       // → finder: claimant marked the item as not received after acceptance
     DIRECT_RESPONSE,       // → lost-owner: someone posted a FOUND in response to your LOST
     REPORT_RETURNED,       // → accepted claimant: finder marked it as handed over
     REPORT_CANCELLED,      // → accepted claimant: owner cancelled the report

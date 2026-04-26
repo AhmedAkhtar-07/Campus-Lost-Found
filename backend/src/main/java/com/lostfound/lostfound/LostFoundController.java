@@ -36,14 +36,16 @@ public class LostFoundController {
         this.service = service;
     }
 
-    // UC-03 / UC-04: Create lost or found report (students only)
-    @PostMapping
+    // UC-03 / UC-04: Create lost or found report (students only).
+    // Multipart: 'request' JSON part + optional 'files'. FOUND requires >= 1 file.
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<ReportResponse> create(
-        @Valid @RequestBody ReportRequest request,
+        @Valid @RequestPart("request") ReportRequest request,
+        @RequestPart(value = "files", required = false) List<MultipartFile> files,
         @AuthenticationPrincipal AppUserDetails principal
     ) {
-        return ResponseEntity.ok(service.create(request, principal.getUser()));
+        return ResponseEntity.ok(service.create(request, files, principal.getUser()));
     }
 
     // UC-02: Browse / search / filter feed
@@ -99,6 +101,27 @@ public class LostFoundController {
         @AuthenticationPrincipal AppUserDetails principal
     ) {
         return ResponseEntity.ok(service.updateStatus(id, request.status(), principal.getUser()));
+    }
+
+    // Claimant-side: confirm receipt of a FOUND item.
+    // Parallel two-sided handover — order doesn't matter; whoever clicks last completes it.
+    @PostMapping("/{id}/confirm-receipt")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<ReportResponse> confirmReceipt(
+        @PathVariable Long id,
+        @AuthenticationPrincipal AppUserDetails principal
+    ) {
+        return ResponseEntity.ok(service.confirmHandover(id, principal.getUser(), false));
+    }
+
+    // Finder-side: confirm they handed the item over.
+    @PostMapping("/{id}/confirm-handover")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<ReportResponse> confirmHandover(
+        @PathVariable Long id,
+        @AuthenticationPrincipal AppUserDetails principal
+    ) {
+        return ResponseEntity.ok(service.confirmHandover(id, principal.getUser(), true));
     }
 
     // UC-19: Admin moderation — hard delete (Phase 1 explicitly uses "Delete")
