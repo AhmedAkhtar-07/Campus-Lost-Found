@@ -461,9 +461,9 @@ public class BarterService {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                 "Phone number is required when contact preference includes phone.");
         }
-        if (!phone.matches("\\d{11}")) {
+        if (!phone.matches("\\+?\\d{7,15}")) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
-                "Phone number must be exactly 11 digits.");
+                "Phone number must be 7–15 digits, optionally prefixed with country code.");
         }
         return phone;
     }

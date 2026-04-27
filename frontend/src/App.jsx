@@ -22,6 +22,7 @@ import AuctionDetail from './pages/AuctionDetail'
 import MyAuctions from './pages/MyAuctions'
 import Notifications from './pages/Notifications'
 import Activity from './pages/Activity'
+import Profile from './pages/Profile'
 import AdminModeration from './pages/admin/AdminModeration'
 import AdminUsers from './pages/admin/AdminUsers'
 import AdminAnalytics from './pages/admin/AdminAnalytics'
@@ -43,6 +44,7 @@ export default function App() {
             <Route path="/auctions" element={<RequireAuth><AuctionMarket /></RequireAuth>} />
             <Route path="/auctions/:id" element={<RequireAuth><AuctionDetail /></RequireAuth>} />
             <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
+            <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
             <Route path="/me/activity" element={<RequireAuth role="STUDENT"><Activity /></RequireAuth>} />
 
             {/* Student-only routes */}

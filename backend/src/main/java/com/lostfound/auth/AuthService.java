@@ -3,6 +3,7 @@ package com.lostfound.auth;
 import com.lostfound.auth.dto.AuthResponse;
 import com.lostfound.auth.dto.LoginRequest;
 import com.lostfound.auth.dto.RegisterRequest;
+import com.lostfound.auth.dto.UpdateProfileRequest;
 import com.lostfound.auth.dto.UserResponse;
 import com.lostfound.common.ApiException;
 import org.springframework.http.HttpStatus;
@@ -67,5 +68,11 @@ public class AuthService {
 
         String token = jwtService.generate(user);
         return new AuthResponse(token, jwtService.getExpirationMs(), UserResponse.from(user));
+    }
+
+    public UserResponse updateProfile(User user, UpdateProfileRequest request) {
+        user.setName(request.name().trim());
+        userRepository.save(user);
+        return UserResponse.from(user);
     }
 }

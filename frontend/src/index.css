@@ -146,14 +146,21 @@ p  { margin: 0; }
 }
 .auth-shell__header {
   padding: var(--s-6) var(--s-7) 0;
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
 }
 .auth-shell__body {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 380px) minmax(0, 380px);
   gap: var(--s-9);
   align-items: center;
-  padding: var(--s-6) var(--s-7) var(--s-7);
+  justify-content: center;
+  padding: var(--s-7);
+  max-width: 1000px;
+  margin: 0 auto;
+  width: 100%;
 }
 
 /* Minimal marketing pillars (right of auth card) */
@@ -547,6 +554,16 @@ p  { margin: 0; }
   justify-content: flex-end;
 }
 .topnav__name { font-size: var(--fs-sm); color: var(--color-ink-soft); }
+.topnav__name--link {
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  cursor: pointer;
+}
+.topnav__name--link:hover {
+  color: var(--color-ink);
+  border-bottom-color: var(--color-ink);
+}
 
 /* ----- Notification bell ----- */
 .bell { position: relative; }
@@ -921,8 +938,15 @@ select.input {
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .type-toggle__btn + .type-toggle__btn { border-left: var(--border-thin); }
-.type-toggle__btn:hover { background: #f4f4f4; }
-.type-toggle__btn--active { background: var(--color-ink); color: #fff; font-weight: 500; }
+.type-toggle__btn:hover:not(.type-toggle__btn--active) { background: #f4f4f4; color: var(--color-ink); }
+.type-toggle__btn--active,
+.type-toggle__btn--active:hover,
+.type-toggle__btn--active:focus,
+.type-toggle__btn--active:active {
+  background: var(--color-ink);
+  color: #fff;
+  font-weight: 500;
+}
 
 /* ----- Misc helpers ----- */
 .empty-state {
@@ -951,6 +975,102 @@ select.input {
 }
 .match-row:hover { border-color: var(--color-ink); background: #fafafa; }
 .match-row__title { font-weight: 500; margin-bottom: 2px; }
+
+/* ----- Phone input (segmented +92 prefix · masked digits) ----- */
+.phone-input {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: stretch;
+  border: var(--border-thin);
+  background: var(--color-bg);
+  position: relative;
+  transition: box-shadow var(--dur) var(--ease);
+}
+.phone-input:focus-within { box-shadow: 3px 3px 0 var(--color-ink); }
+.phone-input__prefix {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--s-4);
+  background: #f4f4f4;
+  border-right: var(--border-thin);
+  font-family: 'Jost', sans-serif;
+  font-size: var(--fs-base);
+  font-weight: 500;
+  color: var(--color-ink);
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease);
+}
+.phone-input__prefix:hover { background: #ececec; }
+.phone-input__caret {
+  font-size: 11px;
+  color: var(--color-muted);
+  margin-left: 2px;
+}
+.phone-input__select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+.phone-input__select:focus-visible + * { /* no-op; focus ring on parent below */ }
+.phone-input__prefix:focus-within { outline: 2px solid var(--color-ink); outline-offset: -2px; }
+.phone-input__flag {
+  font-size: 18px;
+  line-height: 1;
+}
+.phone-input__cc {
+  letter-spacing: 0.02em;
+}
+.phone-input__field.input {
+  border: 0;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+.phone-input__field.input:hover { box-shadow: none; }
+.phone-input__field.input:focus { box-shadow: none; }
+.phone-input__error {
+  grid-column: 1 / -1;
+  padding: 4px var(--s-4) 6px;
+  border-top: 1px dashed var(--color-line-faint);
+}
+
+/* ----- Inline field error ----- */
+.field-error {
+  font-size: var(--fs-sm);
+  color: #c9261c;
+  font-weight: 500;
+  margin-top: 4px;
+  letter-spacing: 0.01em;
+}
+.input--invalid,
+.input--underline.input--invalid {
+  border-color: #c9261c;
+  box-shadow: none;
+}
+.input--underline.input--invalid {
+  border-bottom-color: #c9261c;
+}
+.demo-creds {
+  margin-top: var(--s-3);
+  padding: var(--s-3);
+  border: 1px dashed var(--color-line-faint);
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+.demo-creds code {
+  font-family: 'Menlo', 'SF Mono', monospace;
+  color: var(--color-ink);
+  font-size: var(--fs-xs);
+}
 
 /* ----- Required marker ----- */
 .req {

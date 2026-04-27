@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import PhotoPicker from '../components/PhotoPicker'
+import PhoneInput from '../components/PhoneInput'
 import { barterApi } from '../api/barter'
 import { ITEM_CATEGORIES, CONTACT_PREFERENCES, prettyEnum } from '../api/reports'
 
@@ -119,12 +120,12 @@ export default function BarterNew() {
 
               {phoneNeeded && (
                 <div className="field">
-                  <label htmlFor="contactPhone">Phone (11 digits)</label>
-                  <input id="contactPhone" type="tel" className="input" required
-                    inputMode="numeric" pattern="\d{11}" maxLength={11} minLength={11}
+                  <label htmlFor="contactPhone">Phone</label>
+                  <PhoneInput
+                    id="contactPhone"
                     value={form.contactPhone}
-                    onChange={(e) => set('contactPhone', e.target.value.replace(/\D/g, '').slice(0, 11))}
-                    placeholder="03001234567" />
+                    onChange={(v) => set('contactPhone', v)}
+                  />
                 </div>
               )}
 

@@ -3,26 +3,65 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import PasswordInput from '../components/PasswordInput'
 
+const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/
+
+function validate(form) {
+  const errs = {}
+  const name = form.name.trim()
+  if (!name) errs.name = 'Please enter your name.'
+  else if (name.length < 2) errs.name = 'Name must be at least 2 characters.'
+  else if (!/[A-Za-z]/.test(name)) errs.name = 'Name must contain letters.'
+
+  const email = form.email.trim()
+  if (!email) errs.email = 'Please enter your e-mail.'
+  else if (!EMAIL_RE.test(email)) errs.email = 'Enter a valid e-mail like name@example.com.'
+
+  if (!form.password) errs.password = 'Please choose a password.'
+  else if (form.password.length < 6) errs.password = 'Password must be at least 6 characters.'
+
+  return errs
+}
+
 export default function Register() {
   const { register } = useAuth()
   const navigate = useNavigate()
   const [form, setForm] = useState({ name: '', email: '', password: '' })
-  const [error, setError] = useState(null)
+  const [errors, setErrors] = useState({})
+  const [touched, setTouched] = useState({})
+  const [serverError, setServerError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+
+  function set(key, value) {
+    setForm((f) => ({ ...f, [key]: value }))
+    if (touched[key]) {
+      setErrors(validate({ ...form, [key]: value }))
+    }
+  }
+  function blur(key) {
+    setTouched((t) => ({ ...t, [key]: true }))
+    setErrors(validate(form))
+  }
 
   async function onSubmit(e) {
     e.preventDefault()
-    setError(null)
+    setServerError(null)
+    const errs = validate(form)
+    setErrors(errs)
+    setTouched({ name: true, email: true, password: true })
+    if (Object.keys(errs).length > 0) return
+
     setSubmitting(true)
     try {
       await register(form.name.trim(), form.email.trim(), form.password)
       navigate('/', { replace: true })
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed.')
+      setServerError(err.response?.data?.message || 'Registration failed.')
     } finally {
       setSubmitting(false)
     }
   }
+
+  const showErr = (k) => touched[k] && errors[k]
 
   return (
     <div className="auth-shell">
@@ -31,7 +70,7 @@ export default function Register() {
       </header>
 
       <div className="auth-shell__body">
-        <form onSubmit={onSubmit} className="auth-card">
+        <form onSubmit={onSubmit} className="auth-card" noValidate>
           <div className="stack-lg">
             <div className="stack-sm">
               <span className="eyebrow">Create account</span>
@@ -46,15 +85,16 @@ export default function Register() {
                 <input
                   id="name"
                   type="text"
-                  className="input input--underline"
+                  className={`input input--underline${showErr('name') ? ' input--invalid' : ''}`}
                   value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  required
-                  minLength={2}
+                  onChange={(e) => set('name', e.target.value)}
+                  onBlur={() => blur('name')}
                   maxLength={120}
                   autoComplete="name"
                   placeholder="Your name"
+                  aria-invalid={!!showErr('name')}
                 />
+                {showErr('name') && <span className="field-error">{errors.name}</span>}
               </div>
 
               <div className="field">
@@ -62,15 +102,15 @@ export default function Register() {
                 <input
                   id="email"
                   type="email"
-                  className="input input--underline"
+                  className={`input input--underline${showErr('email') ? ' input--invalid' : ''}`}
                   value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  required
+                  onChange={(e) => set('email', e.target.value)}
+                  onBlur={() => blur('email')}
                   autoComplete="email"
                   placeholder="Enter your e-mail"
-                  pattern="^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$"
-                  title="Enter a valid email like name@example.com"
+                  aria-invalid={!!showErr('email')}
                 />
+                {showErr('email') && <span className="field-error">{errors.email}</span>}
               </div>
 
               <div className="field">
@@ -78,15 +118,17 @@ export default function Register() {
                 <PasswordInput
                   id="password"
                   value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  required
-                  minLength={6}
+                  onChange={(e) => set('password', e.target.value)}
+                  onBlur={() => blur('password')}
                   autoComplete="new-password"
                   placeholder="Password (min. 6 characters)"
+                  className={showErr('password') ? 'input--invalid' : undefined}
+                  aria-invalid={!!showErr('password')}
                 />
+                {showErr('password') && <span className="field-error">{errors.password}</span>}
               </div>
 
-              {error && <div className="alert" role="alert">{error}</div>}
+              {serverError && <div className="alert" role="alert">{serverError}</div>}
 
               <button type="submit" className="btn btn--pill btn--block" disabled={submitting}>
                 {submitting ? 'Creating…' : 'Create account'}

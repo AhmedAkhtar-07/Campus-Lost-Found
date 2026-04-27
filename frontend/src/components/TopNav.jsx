@@ -29,7 +29,11 @@ export default function TopNav() {
 
         <div className="topnav__user">
           {user && <NotificationBell />}
-          <span className="topnav__name">{user?.name}{isAdmin ? ' · Admin' : ''}</span>
+          {user && (
+            <Link to="/profile" className="topnav__name topnav__name--link" title="View profile">
+              {user.name}{isAdmin ? ' · Admin' : ''}
+            </Link>
+          )}
           <button onClick={logout} className="btn btn--ghost btn--sm">Log out</button>
         </div>
       </div>

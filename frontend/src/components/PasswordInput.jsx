@@ -1,20 +1,23 @@
 import { useState } from 'react'
 
-export default function PasswordInput({ id, value, onChange, placeholder, autoComplete, minLength, required }) {
+export default function PasswordInput({ id, value, onChange, onBlur, placeholder, autoComplete, minLength, required, className, ...rest }) {
   const [visible, setVisible] = useState(false)
+  const cls = `input input--underline${className ? ' ' + className : ''}`
 
   return (
     <div className="password-field">
       <input
         id={id}
         type={visible ? 'text' : 'password'}
-        className="input input--underline"
+        className={cls}
         value={value}
         onChange={onChange}
+        onBlur={onBlur}
         placeholder={placeholder}
         autoComplete={autoComplete}
         minLength={minLength}
         required={required}
+        {...rest}
       />
       <button
         type="button"

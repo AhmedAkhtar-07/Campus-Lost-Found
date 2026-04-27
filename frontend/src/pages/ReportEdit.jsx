@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import PhotoPicker from '../components/PhotoPicker'
 import PhotoGallery from '../components/PhotoGallery'
+import PhoneInput from '../components/PhoneInput'
 import { reportsApi, ITEM_CATEGORIES, CONTACT_PREFERENCES, prettyEnum } from '../api/reports'
 
 export default function ReportEdit() {
@@ -156,28 +157,12 @@ export default function ReportEdit() {
 
               {phoneNeeded && (
                 <div className="field">
-                  <label htmlFor="contactPhone">Phone (11 digits)</label>
-                  <input
+                  <label htmlFor="contactPhone">Phone</label>
+                  <PhoneInput
                     id="contactPhone"
-                    type="tel"
-                    className="input"
-                    required
-                    inputMode="numeric"
-                    pattern="\d{11}"
-                    maxLength={11}
-                    minLength={11}
-                    title="Enter exactly 11 digits"
                     value={form.contactPhone}
-                    onChange={(e) =>
-                      set('contactPhone', e.target.value.replace(/\D/g, '').slice(0, 11))
-                    }
-                    placeholder="03001234567"
+                    onChange={(v) => set('contactPhone', v)}
                   />
-                  {form.contactPhone.length > 0 && form.contactPhone.length < 11 && (
-                    <span className="small muted">
-                      {11 - form.contactPhone.length} more digit{11 - form.contactPhone.length === 1 ? '' : 's'} needed
-                    </span>
-                  )}
                 </div>
               )}
 
