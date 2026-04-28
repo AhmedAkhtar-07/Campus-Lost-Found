@@ -6,6 +6,20 @@ import PhotoGallery from '../components/PhotoGallery'
 import PhoneInput from '../components/PhoneInput'
 import { reportsApi, ITEM_CATEGORIES, CONTACT_PREFERENCES, prettyEnum } from '../api/reports'
 
+// datetime-local needs `YYYY-MM-DDTHH:mm`
+function nowLocal() {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+function toDtLocal(value) {
+  if (!value) return ''
+  // API value can be `YYYY-MM-DDTHH:mm:ss` or with offset; trim seconds for the input.
+  const s = String(value)
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/)
+  return m ? `${m[1]}T${m[2]}` : ''
+}
+
 export default function ReportEdit() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -31,7 +45,9 @@ export default function ReportEdit() {
           itemDate: r.itemDate,
           contactPreference: r.contactPreference,
           contactPhone: d.contactPhone || '',
-          verificationQuestions: d.verificationQuestions?.length ? d.verificationQuestions : [''],
+          verificationQuestions: d.verificationQuestions?.length >= 2
+            ? d.verificationQuestions
+            : [...(d.verificationQuestions || []), '', ''].slice(0, 2),
         })
         setExistingPhotos(r.photoUrls || [])
       })
@@ -48,7 +64,7 @@ export default function ReportEdit() {
     set('verificationQuestions', [...form.verificationQuestions, ''])
   }
   function removeVQ(i) {
-    if (form.verificationQuestions.length <= 1) return
+    if (form.verificationQuestions.length <= 2) return
     set('verificationQuestions', form.verificationQuestions.filter((_, idx) => idx !== i))
   }
 
@@ -128,10 +144,10 @@ export default function ReportEdit() {
               </div>
 
               <div className="field">
-                <label htmlFor="itemDate">{isFound ? 'Date found' : 'Date lost'}</label>
-                <input id="itemDate" type="date" className="input" required
-                  max={new Date().toISOString().slice(0, 10)}
-                  value={form.itemDate} onChange={(e) => set('itemDate', e.target.value)} />
+                <label htmlFor="itemDate">{isFound ? 'Date & time found' : 'Date & time lost'}</label>
+                <input id="itemDate" type="datetime-local" className="input" required
+                  min="1992-01-01T00:00" max={nowLocal()}
+                  value={toDtLocal(form.itemDate)} onChange={(e) => set('itemDate', e.target.value)} />
               </div>
 
               <div className="field form-grid__full">
@@ -142,8 +158,11 @@ export default function ReportEdit() {
 
               <div className="field form-grid__full">
                 <label htmlFor="description">Description</label>
-                <textarea id="description" className="input" required rows={4} maxLength={4000}
+                <textarea id="description" className="input" required rows={4} maxLength={1000}
                   value={form.description} onChange={(e) => set('description', e.target.value)} />
+                <span className="small muted" style={{ alignSelf: 'flex-end' }}>
+                  {form.description.length} / 1000
+                </span>
               </div>
 
               <div className="field">
@@ -176,7 +195,7 @@ export default function ReportEdit() {
                   </div>
                 )}
                 {isFound && existingPhotos.length === 1 && (
-                  <p className="small muted" style={{ marginBottom: 10 }}>
+                  <p className="field-error" style={{ marginBottom: 10 }}>
                     You can't delete the last photo on a found report — add another first.
                   </p>
                 )}
@@ -185,13 +204,13 @@ export default function ReportEdit() {
 
               {isFound && (
                 <div className="form-grid__full">
-                  <span className="eyebrow">Verification questions (private · 1 to 3 required)</span>
+                  <span className="eyebrow">Verification questions (private · 2 to 3 required)</span>
                   <div className="stack-sm" style={{ marginTop: 12 }}>
                     {form.verificationQuestions.map((q, i) => (
                       <div key={i} className="vq-row">
                         <input className="input" maxLength={500}
                           value={q} onChange={(e) => setVQ(i, e.target.value)} />
-                        {form.verificationQuestions.length > 1 && (
+                        {form.verificationQuestions.length > 2 && (
                           <button type="button" className="btn btn--ghost btn--sm" onClick={() => removeVQ(i)}>Remove</button>
                         )}
                       </div>

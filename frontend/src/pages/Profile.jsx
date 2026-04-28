@@ -33,6 +33,14 @@ export default function Profile() {
       setError('Name must be at least 2 characters.')
       return
     }
+    if (!/^[A-Za-z]/.test(trimmed)) {
+      setError('Name must start with a letter.')
+      return
+    }
+    if (!/^[A-Za-z][A-Za-z0-9 '.\-]*$/.test(trimmed)) {
+      setError("Name can only contain letters, spaces, apostrophes, dots and hyphens.")
+      return
+    }
     setSaving(true)
     try {
       await updateProfile({ name: trimmed })

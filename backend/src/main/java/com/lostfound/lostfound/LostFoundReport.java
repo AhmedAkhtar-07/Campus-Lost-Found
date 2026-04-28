@@ -19,7 +19,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -53,7 +53,7 @@ public class LostFoundReport {
     private String location;
 
     @Column(name = "item_date", nullable = false)
-    private LocalDate itemDate;
+    private LocalDateTime itemDate;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "contact_preference", nullable = false, length = 10)
@@ -122,8 +122,8 @@ public class LostFoundReport {
     public String getLocation() { return location; }
     public void setLocation(String location) { this.location = location; }
 
-    public LocalDate getItemDate() { return itemDate; }
-    public void setItemDate(LocalDate itemDate) { this.itemDate = itemDate; }
+    public LocalDateTime getItemDate() { return itemDate; }
+    public void setItemDate(LocalDateTime itemDate) { this.itemDate = itemDate; }
 
     public ContactPreference getContactPreference() { return contactPreference; }
     public void setContactPreference(ContactPreference contactPreference) { this.contactPreference = contactPreference; }

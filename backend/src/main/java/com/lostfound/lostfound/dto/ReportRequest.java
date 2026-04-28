@@ -8,16 +8,16 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public record ReportRequest(
     @NotNull ReportType type,
     @NotBlank @Size(max = 200) String title,
     @NotNull ItemCategory category,
-    @NotBlank @Size(max = 4000) String description,
+    @NotBlank @Size(max = 1000) String description,
     @NotBlank @Size(max = 200) String location,
-    @NotNull @PastOrPresent LocalDate itemDate,
+    @NotNull @PastOrPresent LocalDateTime itemDate,
     @NotNull ContactPreference contactPreference,
     @Size(max = 30) String contactPhone,
     List<@NotBlank @Size(max = 500) String> verificationQuestions,

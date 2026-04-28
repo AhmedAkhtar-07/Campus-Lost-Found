@@ -795,8 +795,15 @@ p  { margin: 0; }
   color: var(--color-ink-soft);
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
-.chip:hover { border-color: var(--color-ink); color: var(--color-ink); }
-.chip--active { background: var(--color-ink); color: #fff; border-color: var(--color-ink); }
+.chip:hover:not(.chip--active) { border-color: var(--color-ink); color: var(--color-ink); }
+.chip--active,
+.chip--active:hover,
+.chip--active:focus,
+.chip--active:active {
+  background: var(--color-ink);
+  color: #fff;
+  border-color: var(--color-ink);
+}
 
 @media (max-width: 700px) {
   .filter-bar { grid-template-columns: 1fr; }

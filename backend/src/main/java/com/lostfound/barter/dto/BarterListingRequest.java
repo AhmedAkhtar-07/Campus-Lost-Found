@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 public record BarterListingRequest(
     @NotBlank @Size(max = 200) String title,
     @NotNull ItemCategory category,
-    @NotBlank @Size(max = 4000) String description,
+    @NotBlank @Size(max = 1000) String description,
     @Size(max = 200) String location,
     @NotNull ItemCategory wantsCategory,
     @NotBlank @Size(max = 1000) String wantsDescription,

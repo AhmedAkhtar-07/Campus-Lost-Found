@@ -14,7 +14,6 @@ export default function TopNav() {
         <nav className="topnav__links">
           <NavLink to="/" end className={navClass}>Home</NavLink>
           <NavLink to="/browse" className={navClass}>Browse</NavLink>
-          {!isAdmin && <NavLink to="/reports/new" className={navClass}>New report</NavLink>}
           {!isAdmin && <NavLink to="/me/reports" className={navClass}>My reports</NavLink>}
           {!isAdmin && <NavLink to="/me/claims" className={navClass}>My claims</NavLink>}
           <NavLink to="/barter" className={navClass}>Barter</NavLink>

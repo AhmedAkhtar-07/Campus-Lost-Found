@@ -82,7 +82,7 @@ export default function Browse() {
                   <div className="report-card__body">
                     <div className="report-card__head">
                       <StatusBadge value={r.type} />
-                      <span className="report-card__date">{new Date(r.itemDate).toLocaleDateString()}</span>
+                      <span className="report-card__date">{new Date(r.itemDate).toLocaleString()}</span>
                     </div>
                     <h3 className="report-card__title">{r.title}</h3>
                     <p className="report-card__meta">

@@ -54,7 +54,9 @@ public record ReportDetailResponse(
         ClaimStatus status,
         Instant createdAt,
         List<QuestionAnswer> qa,
-        RejectReason rejectionReason
+        RejectReason rejectionReason,
+        /** Claimant's email — only present once status is ACCEPTED so the finder can reach out. */
+        String claimantEmail
     ) {
         public static IncomingClaim from(ClaimRequest c) {
             List<String> questions = c.getFoundReport().getVerificationQuestions();
@@ -64,13 +66,15 @@ public record ReportDetailResponse(
             for (int i = 0; i < n; i++) {
                 qa.add(new QuestionAnswer(questions.get(i), answers.get(i)));
             }
+            String email = c.getStatus() == ClaimStatus.ACCEPTED ? c.getClaimant().getEmail() : null;
             return new IncomingClaim(
                 c.getId(),
                 c.getClaimant().getName(),
                 c.getStatus(),
                 c.getCreatedAt(),
                 qa,
-                c.getRejectionReason()
+                c.getRejectionReason(),
+                email
             );
         }
     }

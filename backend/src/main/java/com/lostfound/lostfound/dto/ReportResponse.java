@@ -7,7 +7,7 @@ import com.lostfound.lostfound.ReportStatus;
 import com.lostfound.lostfound.ReportType;
 
 import java.time.Instant;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public record ReportResponse(
@@ -17,7 +17,7 @@ public record ReportResponse(
     ItemCategory category,
     String description,
     String location,
-    LocalDate itemDate,
+    LocalDateTime itemDate,
     ContactPreference contactPreference,
     ReportStatus status,
     String ownerName,

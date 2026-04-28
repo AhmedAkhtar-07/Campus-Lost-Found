@@ -118,14 +118,15 @@ export default function BarterDetail() {
           )}
 
           <section className="form-card">
-            <dl className="kv">
+            <span className="eyebrow">Listing details</span>
+            <dl className="kv" style={{ marginTop: 12 }}>
               <dt>Category</dt><dd>{prettyEnum(l.category)}</dd>
               {l.location && (<><dt>Location</dt><dd>{l.location}</dd></>)}
               <dt>Contact via</dt><dd>{prettyEnum(l.contactPreference)}</dd>
             </dl>
             <hr className="divider divider--faint" />
-            <h2 style={{ fontSize: 'var(--fs-md)', marginBottom: 8 }}>Description</h2>
-            <p style={{ whiteSpace: 'pre-wrap' }}>{l.description}</p>
+            <span className="eyebrow">Description</span>
+            <p style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}>{l.description}</p>
           </section>
 
           <section className="form-card">

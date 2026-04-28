@@ -140,13 +140,13 @@ public class LostFoundService {
         return phone;
     }
 
-    /** FOUND reports require at least 1 verification question, up to 3. */
+    /** FOUND reports require 2 or 3 verification questions. */
     private List<String> validateFoundQuestions(List<String> raw) {
         List<String> cleaned = raw == null ? List.of()
             : raw.stream().map(String::trim).filter(q -> !q.isBlank()).toList();
-        if (cleaned.isEmpty() || cleaned.size() > 3) {
+        if (cleaned.size() < 2 || cleaned.size() > 3) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
-                "FOUND reports require between 1 and 3 verification questions.");
+                "FOUND reports require 2 or 3 verification questions.");
         }
         return cleaned;
     }

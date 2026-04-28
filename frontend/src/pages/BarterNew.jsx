@@ -89,9 +89,12 @@ export default function BarterNew() {
 
               <div className="field form-grid__full">
                 <label htmlFor="description">Description</label>
-                <textarea id="description" className="input" required rows={4} maxLength={4000}
+                <textarea id="description" className="input" required rows={4} maxLength={1000}
                   value={form.description} onChange={(e) => set('description', e.target.value)}
                   placeholder="Condition, brand, what makes it worth trading…" />
+                <span className="small muted" style={{ alignSelf: 'flex-end' }}>
+                  {form.description.length} / 1000
+                </span>
               </div>
 
               <div className="field">

@@ -86,12 +86,14 @@ function StudentDashboard() {
         kind: r.type === 'LOST' ? 'Lost' : 'Found',
         id: r.id, link: `/reports/${r.id}`,
         title: r.title, thumb: r.photoUrls?.[0], category: r.category,
+        location: r.location, description: r.description, itemDate: r.itemDate,
         ownerId: r.ownerId, ownerName: r.ownerName, createdAt: r.createdAt,
       })),
       ...recentListings.map((l) => ({
         kind: 'Barter',
         id: `b${l.id}`, link: `/barter/${l.id}`,
         title: l.title, thumb: l.photoUrls?.[0], category: l.category,
+        location: l.location, description: l.description, itemDate: l.createdAt,
         ownerId: l.ownerId, ownerName: l.ownerName, createdAt: l.createdAt,
       })),
     ]
@@ -196,6 +198,7 @@ function StudentDashboard() {
 }
 
 function RecentCard({ item: m }) {
+  const dateLabel = m.itemDate ? new Date(m.itemDate).toLocaleString() : timeAgo(m.createdAt)
   return (
     <Link to={m.link} className="report-card">
       {m.thumb && (
@@ -204,15 +207,19 @@ function RecentCard({ item: m }) {
         </div>
       )}
       <div className="report-card__body">
-        <div className="cluster" style={{ gap: 8 }}>
+        <div className="report-card__head">
           <StatusBadge
             value={m.kind === 'Lost' ? 'LOST' : m.kind === 'Found' ? 'FOUND' : 'AGREED'}
             label={m.kind}
           />
-          <span className="badge badge--muted">{prettyEnum(m.category)}</span>
+          <span className="report-card__date">{dateLabel}</span>
         </div>
-        <p className="report-card__title">{m.title}</p>
-        <p className="small muted">{m.ownerName} · {timeAgo(m.createdAt)}</p>
+        <h3 className="report-card__title">{m.title}</h3>
+        <p className="report-card__meta">
+          <strong>{prettyEnum(m.category)}</strong>{m.location ? ` · ${m.location}` : ''}
+        </p>
+        {m.description && <p className="report-card__desc">{m.description}</p>}
+        <p className="report-card__by">Posted by {m.ownerName}</p>
       </div>
     </Link>
   )

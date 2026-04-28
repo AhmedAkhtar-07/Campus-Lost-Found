@@ -11,7 +11,7 @@ import { auctionsApi } from '../api/auctions'
 function statusBannerFor(r, data) {
   if (r.status === 'CLAIMED') {
     if (data?.isOwner) {
-      return `Claim accepted. Contact the claimant to arrange the handover — mark as handed over below once done.`
+      return `Claim accepted. The claimant's contact details are shown on their claim below — reach out to arrange the handover, then mark it as handed over.`
     }
     if (data?.viewerIsAcceptedClaimant) {
       return `Your claim was accepted. Contact details are on your claim page — use them to arrange the handover.`
@@ -145,17 +145,18 @@ export default function ReportDetail() {
           )}
 
           <section className="form-card">
-            <dl className="kv">
+            <span className="eyebrow">Item details</span>
+            <dl className="kv" style={{ marginTop: 12 }}>
               <dt>Category</dt><dd>{prettyEnum(r.category)}</dd>
               <dt>{r.type === 'FOUND' ? 'Found at' : 'Last seen at'}</dt><dd>{r.location}</dd>
-              <dt>{r.type === 'FOUND' ? 'Found on' : 'Lost on'}</dt><dd>{new Date(r.itemDate).toLocaleDateString()}</dd>
+              <dt>{r.type === 'FOUND' ? 'Found on' : 'Lost on'}</dt><dd>{new Date(r.itemDate).toLocaleString()}</dd>
               <dt>Contact via</dt><dd>{prettyEnum(r.contactPreference)}</dd>
             </dl>
 
             <hr className="divider divider--faint" />
 
-            <h2 style={{ fontSize: 'var(--fs-md)', marginBottom: 8 }}>Description</h2>
-            <p style={{ whiteSpace: 'pre-wrap' }}>{r.description}</p>
+            <span className="eyebrow">Description</span>
+            <p style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}>{r.description}</p>
           </section>
 
 
@@ -526,6 +527,16 @@ function IncomingClaimCard({ claim, busy, onAccept, onReject }) {
             </div>
           )}
         </>
+      )}
+
+      {claim.status === 'ACCEPTED' && claim.claimantEmail && (
+        <div style={{ marginTop: 12, padding: 'var(--s-3)', border: '1px solid var(--color-line-faint)', background: '#fafafa' }}>
+          <span className="eyebrow" style={{ display: 'block', marginBottom: 6 }}>Claimant contact</span>
+          <dl className="kv" style={{ marginTop: 0 }}>
+            <dt>Name</dt><dd>{claim.claimantName}</dd>
+            <dt>Email</dt><dd><a href={`mailto:${claim.claimantEmail}`}>{claim.claimantEmail}</a></dd>
+          </dl>
+        </div>
       )}
 
       {claim.status === 'REJECTED' && claim.rejectionReason && (

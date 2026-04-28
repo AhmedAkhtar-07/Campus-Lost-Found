@@ -5,7 +5,13 @@ import PhotoPicker from '../components/PhotoPicker'
 import PhoneInput from '../components/PhoneInput'
 import { reportsApi, ITEM_CATEGORIES, CONTACT_PREFERENCES, prettyEnum } from '../api/reports'
 
-const today = () => new Date().toISOString().slice(0, 10)
+// datetime-local needs `YYYY-MM-DDTHH:mm` in *local* time
+const nowLocal = () => {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+const MIN_DT = '1992-01-01T00:00'
 
 export default function ReportNew() {
   const navigate = useNavigate()
@@ -17,10 +23,10 @@ export default function ReportNew() {
     category: 'OTHER',
     description: '',
     location: '',
-    itemDate: today(),
+    itemDate: nowLocal(),
     contactPreference: 'EMAIL',
     contactPhone: '',
-    verificationQuestions: [''],
+    verificationQuestions: ['', ''],
   })
   const [photos, setPhotos] = useState([])
   const [error, setError] = useState(null)
@@ -60,7 +66,7 @@ export default function ReportNew() {
     set('verificationQuestions', [...form.verificationQuestions, ''])
   }
   function removeVQ(i) {
-    if (form.verificationQuestions.length <= 1) return
+    if (form.verificationQuestions.length <= 2) return
     set('verificationQuestions', form.verificationQuestions.filter((_, idx) => idx !== i))
   }
 
@@ -158,9 +164,9 @@ export default function ReportNew() {
               </div>
 
               <div className="field">
-                <label htmlFor="itemDate">{isFound ? 'Date found' : 'Date lost'}</label>
-                <input id="itemDate" type="date" className="input" required
-                  max={today()} value={form.itemDate}
+                <label htmlFor="itemDate">{isFound ? 'Date & time found' : 'Date & time lost'}</label>
+                <input id="itemDate" type="datetime-local" className="input" required
+                  min={MIN_DT} max={nowLocal()} value={form.itemDate}
                   onChange={(e) => set('itemDate', e.target.value)} />
               </div>
 
@@ -174,9 +180,12 @@ export default function ReportNew() {
               {!respondingTo && (
                 <div className="field form-grid__full">
                   <label htmlFor="description">Description</label>
-                  <textarea id="description" className="input" required rows={4} maxLength={4000}
+                  <textarea id="description" className="input" required rows={4} maxLength={1000}
                     value={form.description} onChange={(e) => set('description', e.target.value)}
                     placeholder="Distinctive features, colour, brand, contents…" />
+                  <span className="small muted" style={{ alignSelf: 'flex-end' }}>
+                    {form.description.length} / 1000
+                  </span>
                 </div>
               )}
               {respondingTo && (
@@ -185,7 +194,7 @@ export default function ReportNew() {
                     Description (from the lost report)
                   </span>
                   <p className="small muted" style={{ marginBottom: 8 }}>
-                    Using the lost report's description — the verification questions below are what confirm you have this item.
+                    Description carried over from the lost report. The verification questions below will be answered by anyone who claims this item — set them so only the rightful owner could answer correctly.
                   </p>
                   <p style={{
                     padding: 'var(--s-3)',
@@ -245,7 +254,7 @@ export default function ReportNew() {
               {isFound && (
                 <div className="form-grid__full">
                   <div className="stack-sm" style={{ marginBottom: 'var(--s-3)' }}>
-                    <span className="eyebrow">Verification questions (private · 1 to 3 required)</span>
+                    <span className="eyebrow">Verification questions (private · 2 to 3 required)</span>
                     <p className="small muted">
                       Asked of anyone claiming this item. Use details only the real owner would know.
                     </p>
@@ -256,7 +265,7 @@ export default function ReportNew() {
                         <input className="input" maxLength={500} value={q}
                           onChange={(e) => setVQ(i, e.target.value)}
                           placeholder={`Question ${i + 1}`} />
-                        {form.verificationQuestions.length > 1 && (
+                        {form.verificationQuestions.length > 2 && (
                           <button type="button" className="btn btn--ghost btn--sm" onClick={() => removeVQ(i)}>
                             Remove
                           </button>

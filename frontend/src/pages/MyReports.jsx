@@ -24,10 +24,13 @@ export default function MyReports() {
       <TopNav />
       <main className="container">
         <div className="stack-lg">
-          <div className="stack-sm">
-            <span className="eyebrow">Your activity</span>
-            <h1 className="display">My <span className="italic-fancy">reports</span></h1>
-            <p className="muted">{data.totalItems} total · {active.length} active · {resolved.length} resolved</p>
+          <div className="cluster" style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+            <div className="stack-sm">
+              <span className="eyebrow">Your activity</span>
+              <h1 className="display">My <span className="italic-fancy">reports</span></h1>
+              <p className="muted">{data.totalItems} total · {active.length} active · {resolved.length} resolved</p>
+            </div>
+            <Link to="/reports/new" className="btn btn--pill">+ New report</Link>
           </div>
 
           {error && <div className="alert">{error}</div>}

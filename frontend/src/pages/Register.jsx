@@ -10,7 +10,8 @@ function validate(form) {
   const name = form.name.trim()
   if (!name) errs.name = 'Please enter your name.'
   else if (name.length < 2) errs.name = 'Name must be at least 2 characters.'
-  else if (!/[A-Za-z]/.test(name)) errs.name = 'Name must contain letters.'
+  else if (!/^[A-Za-z]/.test(name)) errs.name = 'Name must start with a letter.'
+  else if (!/^[A-Za-z][A-Za-z0-9 '.\-]*$/.test(name)) errs.name = 'Name can only contain letters, spaces, apostrophes, dots and hyphens.'
 
   const email = form.email.trim()
   if (!email) errs.email = 'Please enter your e-mail.'
