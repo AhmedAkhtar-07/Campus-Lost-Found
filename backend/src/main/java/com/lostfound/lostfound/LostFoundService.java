@@ -262,7 +262,7 @@ public class LostFoundService {
                     .filter(c -> c.getFoundReport().getId().equals(r.getId()))
                     .map(ReportDetailResponse.IncomingClaim::from)
                     .toList();
-                long days = java.time.Duration.between(r.getCreatedAt(), java.time.Instant.now()).toDays();
+                java.time.Duration age = java.time.Duration.between(r.getCreatedAt(), java.time.Instant.now());
                 // Relisting allowed if the prior auction had no bids (cancelled or ended-without-winner).
                 boolean noBlockingAuction = auctionRepository.findByFoundReport_Id(r.getId())
                     .map(a -> (a.getStatus() == com.lostfound.auction.AuctionStatus.CANCELLED
@@ -272,7 +272,7 @@ public class LostFoundService {
                 List<ClaimRequest> accepted = claimRepository.findByFoundReport_IdAndStatus(r.getId(), ClaimStatus.ACCEPTED);
                 acceptedClaim = accepted.isEmpty() ? null : accepted.get(0);
                 canStartAuction = r.getStatus() == ReportStatus.ACTIVE
-                    && days >= AuctionService.AUCTION_ELIGIBILITY_DAYS
+                    && age.compareTo(AuctionService.AUCTION_ELIGIBILITY_AGE) >= 0
                     && noBlockingAuction
                     && accepted.isEmpty();
             }
@@ -319,8 +319,8 @@ public class LostFoundService {
                 "Resolve pending claims before editing this report.");
         }
         if (r.getType() == ReportType.FOUND) {
-            long days = java.time.Duration.between(r.getCreatedAt(), java.time.Instant.now()).toDays();
-            if (days >= AuctionService.AUCTION_ELIGIBILITY_DAYS) {
+            java.time.Duration age = java.time.Duration.between(r.getCreatedAt(), java.time.Instant.now());
+            if (age.compareTo(AuctionService.AUCTION_ELIGIBILITY_AGE) >= 0) {
                 throw new ApiException(HttpStatus.CONFLICT,
                     "This report is now eligible for auction — editing is locked. Cancel and re-post if you need to change details.");
             }

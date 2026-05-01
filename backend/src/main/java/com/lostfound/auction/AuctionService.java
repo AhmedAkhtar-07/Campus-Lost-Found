@@ -36,6 +36,9 @@ import java.util.UUID;
 public class AuctionService {
 
     public static final int AUCTION_ELIGIBILITY_DAYS = 10;
+    // TEMP TESTING: posts become auction-eligible after 1 minute instead of 10 days.
+    // Revert to AUCTION_ELIGIBILITY_DAYS-based check before submission.
+    public static final java.time.Duration AUCTION_ELIGIBILITY_AGE = java.time.Duration.ofMinutes(1);
     /** UC-17: winner has this long to pay before forfeiture. */
     public static final java.time.Duration PAYMENT_WINDOW = java.time.Duration.ofHours(48);
 
@@ -82,11 +85,12 @@ public class AuctionService {
             throw new ApiException(HttpStatus.CONFLICT,
                 "Only ACTIVE reports can be auctioned (current: " + r.getStatus() + ").");
         }
-        long days = Duration.between(r.getCreatedAt(), Instant.now()).toDays();
-        if (days < AUCTION_ELIGIBILITY_DAYS) {
+        Duration age = Duration.between(r.getCreatedAt(), Instant.now());
+        if (age.compareTo(AUCTION_ELIGIBILITY_AGE) < 0) {
             throw new ApiException(HttpStatus.CONFLICT,
-                "Reports become eligible for auction after " + AUCTION_ELIGIBILITY_DAYS
-                    + " days (this one: " + days + ").");
+                "Reports become eligible for auction after "
+                    + AUCTION_ELIGIBILITY_AGE.toSeconds() + " seconds (this one: "
+                    + age.toSeconds() + ").");
         }
         if (!claimRepo.findByFoundReport_IdAndStatus(r.getId(), ClaimStatus.ACCEPTED).isEmpty()) {
             throw new ApiException(HttpStatus.CONFLICT,

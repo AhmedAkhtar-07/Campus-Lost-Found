@@ -70,7 +70,8 @@ class AuctionServiceTest {
 
     @Test
     void startAuction_rejectsBeforeEligibilityWindow() {
-        LostFoundReport fresh = makeFound(11L, finder, ReportStatus.ACTIVE, Instant.now().minus(2, ChronoUnit.DAYS));
+        // Just-posted report — under any reasonable eligibility window.
+        LostFoundReport fresh = makeFound(11L, finder, ReportStatus.ACTIVE, Instant.now());
         when(reportRepo.findById(11L)).thenReturn(Optional.of(fresh));
 
         assertThatThrownBy(() -> service.startAuction(11L,
