@@ -1,63 +1,55 @@
 package com.lostfound.common;
 
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
+import org.springframework.mail.MailException;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientResponseException;
 
-import java.util.Map;
+import java.nio.charset.StandardCharsets;
 
-/** Sends transactional email via Resend's HTTP API (https://resend.com/docs). */
+/** Sends transactional email via SMTP (Gmail by default). */
 @Service
 public class MailService {
 
     private static final Logger log = LoggerFactory.getLogger(MailService.class);
-    private static final String RESEND_ENDPOINT = "https://api.resend.com/emails";
 
-    private final RestClient http = RestClient.create();
-    private final String apiKey;
+    private final JavaMailSender sender;
     private final String from;
 
     public MailService(
-        @Value("${app.mail.resend-api-key:}") String apiKey,
-        @Value("${app.mail.from:onboarding@resend.dev}") String from
+        JavaMailSender sender,
+        @Value("${app.mail.from:}") String from
     ) {
-        this.apiKey = apiKey;
+        this.sender = sender;
         this.from = from;
     }
 
     public void send(String toEmail, String subject, String html, String text) {
-        if (apiKey == null || apiKey.isBlank()) {
-            log.warn("[mail] RESEND_API_KEY not configured — skipping send to {} (subject: {}). " +
+        if (from == null || from.isBlank()) {
+            log.warn("[mail] MAIL_FROM not configured — skipping send to {} (subject: {}). " +
                 "In dev, the code can be read from server logs instead.", toEmail, subject);
             return;
         }
-        Map<String, Object> body = Map.of(
-            "from", from,
-            "to", toEmail,
-            "subject", subject,
-            "html", html,
-            "text", text
-        );
         try {
-            http.post()
-                .uri(RESEND_ENDPOINT)
-                .header("Authorization", "Bearer " + apiKey)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .toBodilessEntity();
-        } catch (RestClientResponseException e) {
-            // Don't expose mail-provider details to callers; log and swallow so the
-            // forgot-password endpoint stays generic (no enumeration via timing).
-            log.error("[mail] Resend rejected message to {} ({}): {}", toEmail,
-                HttpStatus.valueOf(e.getStatusCode().value()), e.getResponseBodyAsString());
-        } catch (Exception e) {
-            log.error("[mail] Mail send failed to {}: {}", toEmail, e.getMessage());
+            MimeMessage message = sender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(
+                message, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED, StandardCharsets.UTF_8.name()
+            );
+            helper.setFrom(from);
+            helper.setTo(toEmail);
+            helper.setSubject(subject);
+            // text first → fallback for clients that prefer plain text
+            helper.setText(text, html);
+            sender.send(message);
+        } catch (MessagingException | MailException e) {
+            // Don't expose mail-provider errors to callers — the forgot-password
+            // endpoint must remain generic to avoid email-enumeration / timing leaks.
+            log.error("[mail] Send to {} failed: {}", toEmail, e.getMessage());
         }
     }
 }

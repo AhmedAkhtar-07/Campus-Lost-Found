@@ -25,6 +25,19 @@ spring:
       max-file-size: 5MB
       max-request-size: 25MB
 
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${GMAIL_USER:}
+    password: ${GMAIL_APP_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 8000
+      mail.smtp.timeout: 8000
+      mail.smtp.writetimeout: 8000
+
 app:
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173}
@@ -39,8 +52,7 @@ app:
     root: ${STORAGE_ROOT:uploads}
   base-url: ${APP_BASE_URL:http://localhost:5173}
   mail:
-    resend-api-key: ${RESEND_API_KEY:}
-    from: ${MAIL_FROM:onboarding@resend.dev}
+    from: ${MAIL_FROM:}
   password-reset:
     code-length: 6
     expiry-minutes: 10
