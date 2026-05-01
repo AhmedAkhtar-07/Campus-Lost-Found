@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import PasswordInput from '../components/PasswordInput'
 
@@ -17,7 +17,6 @@ function validate(form) {
 export default function Login() {
   const { login } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
   const [touched, setTouched] = useState({})
@@ -46,8 +45,7 @@ export default function Login() {
     setSubmitting(true)
     try {
       await login(form.email.trim(), form.password)
-      const redirectTo = location.state?.from?.pathname || '/'
-      navigate(redirectTo, { replace: true })
+      navigate('/', { replace: true })
     } catch (err) {
       setServerError(err.response?.data?.message || 'Login failed.')
     } finally {

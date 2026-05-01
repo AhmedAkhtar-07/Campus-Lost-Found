@@ -29,7 +29,11 @@ public record ReportDetailResponse(
     /** Set if this report has an auction (open or completed). */
     Long auctionId,
     String contactEmail,
-    String contactPhone
+    String contactPhone,
+    /** Two-sided handover state (set only on CLAIMED/AWAITING_RECEIPT FOUND reports for the two parties). */
+    Boolean finderConfirmed,
+    Boolean claimantConfirmed,
+    Long acceptedClaimId
 ) {
     public record ReportMatch(Long id, String title, String location, String snippet, int score) {}
 
@@ -85,7 +89,8 @@ public record ReportDetailResponse(
         List<DirectResponse> directResponses,
         List<IncomingClaim> incomingClaims,
         boolean canStartAuction,
-        Long auctionId
+        Long auctionId,
+        ClaimRequest acceptedClaim
     ) {
         return new ReportDetailResponse(
             ReportResponse.from(r),
@@ -97,7 +102,10 @@ public record ReportDetailResponse(
             canStartAuction,
             auctionId,
             r.getOwner().getEmail(),
-            r.getContactPhone()
+            r.getContactPhone(),
+            acceptedClaim == null ? null : acceptedClaim.getFinderConfirmedAt() != null,
+            acceptedClaim == null ? null : acceptedClaim.getClaimantConfirmedAt() != null,
+            acceptedClaim == null ? null : acceptedClaim.getId()
         );
     }
 
@@ -105,7 +113,8 @@ public record ReportDetailResponse(
         LostFoundReport r,
         boolean viewerHasResponded,
         ClaimStatus viewerClaimStatus,
-        Long auctionId
+        Long auctionId,
+        ClaimRequest viewerAcceptedClaim
     ) {
         boolean accepted = viewerClaimStatus == ClaimStatus.ACCEPTED;
         return new ReportDetailResponse(
@@ -121,7 +130,10 @@ public record ReportDetailResponse(
             false,
             auctionId,
             accepted ? r.getOwner().getEmail() : null,
-            accepted ? r.getContactPhone() : null
+            accepted ? r.getContactPhone() : null,
+            viewerAcceptedClaim == null ? null : viewerAcceptedClaim.getFinderConfirmedAt() != null,
+            viewerAcceptedClaim == null ? null : viewerAcceptedClaim.getClaimantConfirmedAt() != null,
+            viewerAcceptedClaim == null ? null : viewerAcceptedClaim.getId()
         );
     }
 }

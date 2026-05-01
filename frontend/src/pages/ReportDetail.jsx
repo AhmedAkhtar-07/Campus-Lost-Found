@@ -18,6 +18,27 @@ function statusBannerFor(r, data) {
     }
     return `A claim has been accepted on this item.`
   }
+  if (r.status === 'AWAITING_RECEIPT') {
+    if (data?.isOwner) {
+      if (data.finderConfirmed && !data.claimantConfirmed) {
+        return `You marked this as handed over. Waiting for the claimant to confirm receipt.`
+      }
+      if (!data.finderConfirmed && data.claimantConfirmed) {
+        return `The claimant has confirmed receipt. Confirm you've handed it over to close the loop.`
+      }
+      return `Handover in progress.`
+    }
+    if (data?.viewerIsAcceptedClaimant) {
+      if (data.claimantConfirmed && !data.finderConfirmed) {
+        return `You confirmed receipt. Waiting for the finder to confirm handover before this is fully resolved.`
+      }
+      if (!data.claimantConfirmed && data.finderConfirmed) {
+        return `The finder marked this as handed over. Confirm receipt once the item is in your hands.`
+      }
+      return `Handover in progress.`
+    }
+    return `Handover in progress between the finder and claimant.`
+  }
   if (r.status === 'RETURNED') {
     return r.type === 'FOUND'
       ? `This item has been handed over to its owner.`
@@ -105,7 +126,7 @@ export default function ReportDetail() {
   }
 
   const r = data.report
-  const canManage = data.isOwner && (r.status === 'ACTIVE' || r.status === 'CLAIMED')
+  const canManage = data.isOwner && (r.status === 'ACTIVE' || r.status === 'CLAIMED' || r.status === 'AWAITING_RECEIPT')
   const isStudent = user?.role === 'STUDENT'
   const canRespondAsFinder = !data.isOwner && isStudent && r.type === 'LOST' && r.status === 'ACTIVE' && !data.viewerHasResponded
   const alreadyResponded = !data.isOwner && isStudent && r.type === 'LOST' && data.viewerHasResponded
@@ -186,39 +207,63 @@ export default function ReportDetail() {
             </section>
           )}
 
-          {!data.isOwner && isStudent && r.type === 'FOUND' && viewerClaimStatus === 'ACCEPTED' && (
+          {!data.isOwner && isStudent && r.type === 'FOUND' && viewerClaimStatus === 'ACCEPTED'
+            && (r.status === 'CLAIMED' || r.status === 'AWAITING_RECEIPT') && (
             <section className="form-card">
               <span className="eyebrow">Your claim was accepted</span>
-              {r.status === 'AWAITING_RECEIPT' ? (
-                <>
-                  <p className="muted small" style={{ marginTop: 8, marginBottom: 12 }}>
-                    The finder marked this as handed over. Once you have the item in hand, confirm receipt to close the loop.
-                  </p>
-                  <button
-                    className="btn btn--pill btn--sm" disabled={busy}
-                    onClick={async () => {
-                      if (!window.confirm('Confirm you have received this item?')) return
-                      try {
-                        setBusy(true)
-                        await reportsApi.confirmReceipt(r.id)
-                        const fresh = await reportsApi.get(r.id)
-                        setData(fresh)
-                      } catch (e) {
-                        setError(e.response?.data?.message || 'Could not confirm receipt.')
-                      } finally {
-                        setBusy(false)
-                      }
-                    }}
-                  >
-                    Mark as received
-                  </button>
-                </>
+              {data.claimantConfirmed ? (
+                <p className="muted small" style={{ marginTop: 8, marginBottom: 12 }}>
+                  You confirmed receipt. {data.finderConfirmed
+                    ? 'Both parties have confirmed — handover is complete.'
+                    : 'Waiting for the finder to confirm handover before this is fully resolved.'}
+                </p>
               ) : (
                 <>
                   <p className="muted small" style={{ marginTop: 8, marginBottom: 12 }}>
-                    Contact details are shared below and on your claim page. Once you have the item, the finder will mark it as handed over and you'll confirm receipt.
+                    {data.finderConfirmed
+                      ? 'The finder marked this as handed over. Once you have the item in hand, confirm receipt to close the loop.'
+                      : 'Contact details are on your claim page. Mark as received once the item is in your hands — both parties must confirm to fully resolve this.'}
                   </p>
-                  <Link to="/me/claims" className="btn btn--ghost btn--sm">Go to my claim</Link>
+                  <div className="cluster">
+                    <button
+                      className="btn btn--pill btn--sm" disabled={busy}
+                      onClick={async () => {
+                        if (!window.confirm('Confirm you have received this item?')) return
+                        try {
+                          setBusy(true)
+                          await reportsApi.confirmReceipt(r.id)
+                          const fresh = await reportsApi.get(r.id)
+                          setData(fresh)
+                        } catch (e) {
+                          setError(e.response?.data?.message || 'Could not confirm receipt.')
+                        } finally {
+                          setBusy(false)
+                        }
+                      }}
+                    >
+                      Mark as received
+                    </button>
+                    {data.acceptedClaimId && (
+                      <button
+                        className="btn btn--ghost btn--danger btn--sm" disabled={busy}
+                        onClick={async () => {
+                          if (!window.confirm('Mark this as not received? The post will be cancelled and the deal closed.')) return
+                          try {
+                            setBusy(true)
+                            await claimsApi.markNotReceived(data.acceptedClaimId)
+                            setData(await reportsApi.get(r.id))
+                          } catch (e) {
+                            setError(e.response?.data?.message || e.message || 'Could not mark as not received.')
+                          } finally {
+                            setBusy(false)
+                          }
+                        }}
+                      >
+                        Mark as not received
+                      </button>
+                    )}
+                    <Link to="/me/claims" className="btn btn--ghost btn--sm">Go to my claim</Link>
+                  </div>
                 </>
               )}
             </section>
@@ -327,15 +372,19 @@ export default function ReportDetail() {
             const editLocked = r.status !== 'ACTIVE'
               || (r.type === 'FOUND' && data.incomingClaims?.some((c) => c.status === 'PENDING'))
               || pastAuctionWindow
+            const isFound = r.type === 'FOUND'
+            const inHandover = isFound && (r.status === 'CLAIMED' || r.status === 'AWAITING_RECEIPT')
             return (
             <section className="form-card">
               <span className="eyebrow">Manage</span>
-              {r.status === 'CLAIMED' && (
+              {inHandover && !data.finderConfirmed && (
                 <p className="muted small" style={{ marginTop: 8 }}>
-                  Claim accepted. Once you've handed the item over, mark it below — the claimant will then confirm receipt.
+                  {data.claimantConfirmed
+                    ? 'The claimant confirmed receipt. Mark as handed over to fully resolve this report.'
+                    : 'Claim accepted. Once you\'ve handed the item over, mark it below — both parties must confirm to fully resolve.'}
                 </p>
               )}
-              {r.status === 'AWAITING_RECEIPT' && (
+              {inHandover && data.finderConfirmed && !data.claimantConfirmed && (
                 <p className="muted small" style={{ marginTop: 8 }}>
                   You marked this as handed over. Waiting for the claimant to confirm receipt.
                 </p>
@@ -348,7 +397,7 @@ export default function ReportDetail() {
                 </p>
               )}
               {(() => {
-                const isFinderHandover = r.type === 'FOUND' && r.status === 'CLAIMED'
+                const canMarkHandover = inHandover && data.finderConfirmed === false
                 const isLostRecover = r.type === 'LOST' && r.status === 'ACTIVE'
                 const canCancel = r.status === 'ACTIVE' || r.status === 'CLAIMED' || r.status === 'AWAITING_RECEIPT'
                 return (
@@ -356,13 +405,21 @@ export default function ReportDetail() {
                 {!editLocked && (
                   <Link to={`/reports/${r.id}/edit`} className="btn btn--ghost btn--sm">Edit details</Link>
                 )}
-                {isFinderHandover && (
+                {canMarkHandover && (
                   <button
                     className="btn btn--sm" disabled={busy}
-                    onClick={() =>
-                      setStatus('AWAITING_RECEIPT',
-                        'Confirm you\'ve handed the item over? The claimant will be asked to confirm receipt.')
-                    }
+                    onClick={async () => {
+                      if (!window.confirm('Confirm you\'ve handed the item over? The claimant must also confirm receipt to fully resolve this.')) return
+                      try {
+                        setBusy(true)
+                        await reportsApi.confirmHandover(r.id)
+                        await load()
+                      } catch (e) {
+                        setError(e.response?.data?.message || 'Could not confirm handover.')
+                      } finally {
+                        setBusy(false)
+                      }
+                    }}
                   >
                     Mark as handed over
                   </button>

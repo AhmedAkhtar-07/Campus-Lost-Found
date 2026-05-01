@@ -167,11 +167,12 @@ public class BarterService {
             preds.add(cb.equal(root.get("status"), BarterListingStatus.ACTIVE));
             if (category != null) preds.add(cb.equal(root.get("category"), category));
             if (q != null && !q.isBlank()) {
-                String like = "%" + q.trim().toLowerCase() + "%";
+                // Word-prefix match (pad with leading space) so "pen" doesn't match "open".
+                String like = "% " + q.trim().toLowerCase() + "%";
                 preds.add(cb.or(
-                    cb.like(cb.lower(root.get("title")), like),
-                    cb.like(cb.lower(root.get("description")), like),
-                    cb.like(cb.lower(root.get("wantsDescription")), like)
+                    cb.like(cb.lower(cb.concat(cb.literal(" "), root.get("title"))), like),
+                    cb.like(cb.lower(cb.concat(cb.literal(" "), root.get("description"))), like),
+                    cb.like(cb.lower(cb.concat(cb.literal(" "), root.get("wantsDescription"))), like)
                 ));
             }
             cq.orderBy(cb.desc(root.get("createdAt")));

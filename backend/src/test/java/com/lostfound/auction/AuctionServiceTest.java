@@ -25,7 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -307,7 +307,7 @@ class AuctionServiceTest {
         r.setCategory(ItemCategory.WATER_BOTTLE);
         r.setDescription("Hydroflask");
         r.setLocation("Library");
-        r.setItemDate(LocalDate.now());
+        r.setItemDate(LocalDateTime.now());
         r.setContactPreference(ContactPreference.EMAIL);
         r.setStatus(status);
         r.setVerificationQuestions(new ArrayList<>(List.of("Q1")));

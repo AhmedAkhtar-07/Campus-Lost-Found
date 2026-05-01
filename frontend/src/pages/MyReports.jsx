@@ -16,8 +16,9 @@ export default function MyReports() {
       .finally(() => setLoading(false))
   }, [])
 
-  const active = data.items.filter((r) => r.status === 'ACTIVE' || r.status === 'CLAIMED')
-  const resolved = data.items.filter((r) => r.status !== 'ACTIVE' && r.status !== 'CLAIMED')
+  const ACTIVE_STATUSES = new Set(['ACTIVE', 'CLAIMED', 'AWAITING_RECEIPT'])
+  const active = data.items.filter((r) => ACTIVE_STATUSES.has(r.status))
+  const resolved = data.items.filter((r) => !ACTIVE_STATUSES.has(r.status))
 
   return (
     <div className="page">

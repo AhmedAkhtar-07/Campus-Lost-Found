@@ -210,11 +210,13 @@ public class LostFoundService {
             if (type != null) preds.add(cb.equal(root.get("type"), type));
             if (category != null) preds.add(cb.equal(root.get("category"), category));
             if (q != null && !q.isBlank()) {
-                String like = "%" + q.toLowerCase().trim() + "%";
+                // Word-prefix match: pad each field with a leading space and look for
+                // " <q>" so "pen" matches " blue pen" / " pencil" but NOT " open cafe".
+                String like = "% " + q.toLowerCase().trim() + "%";
                 preds.add(cb.or(
-                    cb.like(cb.lower(root.get("title")), like),
-                    cb.like(cb.lower(root.get("description")), like),
-                    cb.like(cb.lower(root.get("location")), like)
+                    cb.like(cb.lower(cb.concat(cb.literal(" "), root.get("title"))), like),
+                    cb.like(cb.lower(cb.concat(cb.literal(" "), root.get("description"))), like),
+                    cb.like(cb.lower(cb.concat(cb.literal(" "), root.get("location"))), like)
                 ));
             }
             return cb.and(preds.toArray(new Predicate[0]));
@@ -252,6 +254,7 @@ public class LostFoundService {
             }
             List<ReportDetailResponse.IncomingClaim> incoming = List.of();
             boolean canStartAuction = false;
+            ClaimRequest acceptedClaim = null;
             if (r.getType() == ReportType.FOUND) {
                 incoming = claimRepository
                     .findByFoundReport_Owner_IdOrderByCreatedAtDesc(viewer.getId())
@@ -266,17 +269,20 @@ public class LostFoundService {
                         || a.getStatus() == com.lostfound.auction.AuctionStatus.ENDED)
                         && bidRepository.findByAuction_IdOrderByPlacedAtDesc(a.getId()).isEmpty())
                     .orElse(true);
+                List<ClaimRequest> accepted = claimRepository.findByFoundReport_IdAndStatus(r.getId(), ClaimStatus.ACCEPTED);
+                acceptedClaim = accepted.isEmpty() ? null : accepted.get(0);
                 canStartAuction = r.getStatus() == ReportStatus.ACTIVE
                     && days >= AuctionService.AUCTION_ELIGIBILITY_DAYS
                     && noBlockingAuction
-                    && claimRepository.findByFoundReport_IdAndStatus(r.getId(), ClaimStatus.ACCEPTED).isEmpty();
+                    && accepted.isEmpty();
             }
-            return ReportDetailResponse.forOwner(r, findMatches(r), direct, incoming, canStartAuction, auctionId);
+            return ReportDetailResponse.forOwner(r, findMatches(r), direct, incoming, canStartAuction, auctionId, acceptedClaim);
         }
 
         // For non-owners: decide if they've already responded / claimed this report.
         boolean viewerHasResponded = false;
         ClaimStatus viewerClaimStatus = null;
+        ClaimRequest viewerAcceptedClaim = null;
         if (viewer != null) {
             if (r.getType() == ReportType.LOST) {
                 // Only count live responses — if a previous found-response was cancelled
@@ -286,13 +292,18 @@ public class LostFoundService {
                         viewer.getId(), r.getId(),
                         List.of(ReportStatus.CANCELLED, ReportStatus.EXPIRED));
             } else if (r.getType() == ReportType.FOUND) {
-                viewerClaimStatus = claimRepository
+                ClaimRequest viewerClaim = claimRepository
                     .findByFoundReport_IdAndClaimant_Id(r.getId(), viewer.getId())
-                    .map(ClaimRequest::getStatus)
                     .orElse(null);
+                if (viewerClaim != null) {
+                    viewerClaimStatus = viewerClaim.getStatus();
+                    if (viewerClaimStatus == ClaimStatus.ACCEPTED) {
+                        viewerAcceptedClaim = viewerClaim;
+                    }
+                }
             }
         }
-        return ReportDetailResponse.forVisitor(r, viewerHasResponded, viewerClaimStatus, auctionId);
+        return ReportDetailResponse.forVisitor(r, viewerHasResponded, viewerClaimStatus, auctionId, viewerAcceptedClaim);
     }
 
     @Transactional

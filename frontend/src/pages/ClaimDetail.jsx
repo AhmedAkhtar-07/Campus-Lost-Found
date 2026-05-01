@@ -215,47 +215,87 @@ export default function ClaimDetail() {
             </section>
           )}
 
-          {/* Parallel handover: claimant can confirm receipt at any time, or report not received. */}
+          {/* Parallel handover: either party can confirm independently in any order. Both must confirm to fully resolve. */}
           {claim.status === 'ACCEPTED' && claim.isClaimant
             && (claim.report.status === 'CLAIMED' || claim.report.status === 'AWAITING_RECEIPT') && (
             <section className="form-card">
               <span className="eyebrow">Handover</span>
-              <p className="muted small" style={{ marginTop: 4, marginBottom: 16 }}>
-                {claim.report.status === 'AWAITING_RECEIPT'
-                  ? `The finder marked this as handed over. Confirm receipt once the item is in your hands.`
-                  : `Once the item is in your hands, mark it as received. If something falls through, you can mark it as not received and the post will be cancelled.`}
-              </p>
-              <div className="cluster">
-                <button
-                  className="btn btn--pill" disabled={busy}
-                  onClick={async () => {
-                    if (!window.confirm('Confirm you have received this item?')) return
-                    setBusy(true)
-                    try {
-                      await reportsApi.confirmReceipt(claim.report.id)
-                      setClaim(await claimsApi.get(id))
-                    } catch (e) {
-                      setError(e.response?.data?.message || 'Could not confirm receipt.')
-                    } finally {
-                      setBusy(false)
-                    }
-                  }}
-                >
-                  Mark as received
-                </button>
-                <button className="btn btn--ghost btn--danger" onClick={markNotReceived} disabled={busy}>
-                  Mark as not received
-                </button>
-              </div>
+              {claim.claimantConfirmed ? (
+                <p className="muted small" style={{ marginTop: 4 }}>
+                  You confirmed receipt. {claim.finderConfirmed
+                    ? 'Both parties have confirmed — handover is complete.'
+                    : `Waiting for ${claim.finder.name} to confirm handover before this is fully resolved.`}
+                </p>
+              ) : (
+                <>
+                  <p className="muted small" style={{ marginTop: 4, marginBottom: 16 }}>
+                    {claim.finderConfirmed
+                      ? 'The finder marked this as handed over. Confirm receipt once the item is in your hands.'
+                      : 'Once the item is in your hands, mark it as received. Both parties must confirm to fully resolve. If something falls through, you can mark it as not received and the post will be cancelled.'}
+                  </p>
+                  <div className="cluster">
+                    <button
+                      className="btn btn--pill" disabled={busy}
+                      onClick={async () => {
+                        if (!window.confirm('Confirm you have received this item?')) return
+                        setBusy(true)
+                        try {
+                          await reportsApi.confirmReceipt(claim.report.id)
+                          setClaim(await claimsApi.get(id))
+                        } catch (e) {
+                          setError(e.response?.data?.message || 'Could not confirm receipt.')
+                        } finally {
+                          setBusy(false)
+                        }
+                      }}
+                    >
+                      Mark as received
+                    </button>
+                    <button className="btn btn--ghost btn--danger" onClick={markNotReceived} disabled={busy}>
+                      Mark as not received
+                    </button>
+                  </div>
+                </>
+              )}
             </section>
           )}
 
-          {claim.status === 'ACCEPTED' && claim.isFinder && claim.report.status === 'AWAITING_RECEIPT' && (
+          {claim.status === 'ACCEPTED' && claim.isFinder
+            && (claim.report.status === 'CLAIMED' || claim.report.status === 'AWAITING_RECEIPT') && (
             <section className="form-card">
-              <span className="eyebrow">Awaiting claimant confirmation</span>
-              <p className="muted small" style={{ marginTop: 4 }}>
-                You marked the item as handed over. The handover closes once {claim.claimant.name} confirms receipt.
-              </p>
+              <span className="eyebrow">Handover</span>
+              {claim.finderConfirmed ? (
+                <p className="muted small" style={{ marginTop: 4 }}>
+                  You marked the item as handed over. {claim.claimantConfirmed
+                    ? 'Both parties have confirmed — handover is complete.'
+                    : `Waiting for ${claim.claimant.name} to confirm receipt to fully resolve.`}
+                </p>
+              ) : (
+                <>
+                  <p className="muted small" style={{ marginTop: 4, marginBottom: 16 }}>
+                    {claim.claimantConfirmed
+                      ? `${claim.claimant.name} confirmed receipt. Mark as handed over to fully resolve.`
+                      : 'Once you\'ve given the item to the claimant, mark it as handed over. Both parties must confirm to fully resolve.'}
+                  </p>
+                  <button
+                    className="btn btn--pill" disabled={busy}
+                    onClick={async () => {
+                      if (!window.confirm('Confirm you\'ve handed the item over? The claimant must also confirm receipt to fully resolve this.')) return
+                      setBusy(true)
+                      try {
+                        await reportsApi.confirmHandover(claim.report.id)
+                        setClaim(await claimsApi.get(id))
+                      } catch (e) {
+                        setError(e.response?.data?.message || 'Could not confirm handover.')
+                      } finally {
+                        setBusy(false)
+                      }
+                    }}
+                  >
+                    Mark as handed over
+                  </button>
+                </>
+              )}
             </section>
           )}
 

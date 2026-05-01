@@ -22,7 +22,10 @@ public record ClaimDetailResponse(
     List<QuestionAnswer> qa,
     RejectReason rejectionReason,
     /** Populated only when status == ACCEPTED. */
-    ContactExchange contacts
+    ContactExchange contacts,
+    /** Two-sided handover state — set only when claim is ACCEPTED. */
+    Boolean finderConfirmed,
+    Boolean claimantConfirmed
 ) {
     public record QuestionAnswer(String question, String answer) {}
     public record Party(Long id, String name) {}
@@ -60,6 +63,7 @@ public record ClaimDetailResponse(
             );
         }
 
+        boolean accepted = c.getStatus() == ClaimStatus.ACCEPTED;
         return new ClaimDetailResponse(
             c.getId(),
             c.getStatus(),
@@ -72,7 +76,9 @@ public record ClaimDetailResponse(
             new Party(owner.getId(), owner.getName()),
             qa,
             c.getRejectionReason(),
-            contacts
+            contacts,
+            accepted ? c.getFinderConfirmedAt() != null : null,
+            accepted ? c.getClaimantConfirmedAt() != null : null
         );
     }
 }

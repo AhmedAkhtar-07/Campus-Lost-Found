@@ -20,7 +20,7 @@ import org.springframework.http.HttpStatus;
 
 import java.lang.reflect.Field;
 import java.time.Instant;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -269,7 +269,7 @@ class ClaimServiceTest {
         r.setCategory(ItemCategory.WATER_BOTTLE);
         r.setDescription("Hydroflask, 32oz");
         r.setLocation("Library 2nd floor");
-        r.setItemDate(LocalDate.now());
+        r.setItemDate(LocalDateTime.now());
         r.setContactPreference(ContactPreference.EMAIL);
         r.setStatus(status);
         r.setVerificationQuestions(new ArrayList<>(questions));
