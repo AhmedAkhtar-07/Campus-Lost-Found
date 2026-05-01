@@ -39,6 +39,10 @@ public class User {
     @Column(name = "join_date", nullable = false)
     private Instant joinDate = Instant.now();
 
+    /** Bumped whenever credentials change (e.g. password reset) so old JWTs stop working. */
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = 0;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -59,4 +63,7 @@ public class User {
 
     public Instant getJoinDate() { return joinDate; }
     public void setJoinDate(Instant joinDate) { this.joinDate = joinDate; }
+
+    public int getTokenVersion() { return tokenVersion; }
+    public void setTokenVersion(int tokenVersion) { this.tokenVersion = tokenVersion; }
 }

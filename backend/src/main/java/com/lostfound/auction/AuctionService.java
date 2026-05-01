@@ -119,7 +119,9 @@ public class AuctionService {
         }
         a.setStartingPrice(req.startingPrice());
         a.setMinimumBidIncrement(req.minimumBidIncrement());
-        a.setEndsAt(now.plus(Duration.ofDays(req.durationDays())));
+        // TEMP TESTING: auctions end after 1 minute regardless of requested durationDays.
+        // Revert to: a.setEndsAt(now.plus(Duration.ofDays(req.durationDays()))); before submission.
+        a.setEndsAt(now.plus(Duration.ofMinutes(1)));
         a.setStatus(AuctionStatus.LIVE);
         Auction saved = auctionRepo.save(a);
 

@@ -37,6 +37,15 @@ app:
     seed-name: Admin
   storage:
     root: ${STORAGE_ROOT:uploads}
+  base-url: ${APP_BASE_URL:http://localhost:5173}
+  mail:
+    resend-api-key: ${RESEND_API_KEY:}
+    from: ${MAIL_FROM:onboarding@resend.dev}
+  password-reset:
+    code-length: 6
+    expiry-minutes: 10
+    cooldown-seconds: 60
+    max-attempts: 5
   stripe:
     # Test mode keys only — never put live keys here.
     secret-key: ${STRIPE_SECRET_KEY:sk_test_51TNTdYC2PVFrnBA08yG0983FXxV48xQ4junxuy1j4TTdIcaa5P71YTKk4XIB8ibhoun4TUbCpK2EHzSlnuQ8fpnW007D0eswwu}

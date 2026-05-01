@@ -112,9 +112,9 @@ export default function Login() {
 
             <div className="auth-footlinks">
               <Link to="/register">Create an account</Link>
-              <a href="#" onClick={(e) => e.preventDefault()} className="muted-link">
+              <Link to="/forgot-password" className="muted-link">
                 Forgot your password?
-              </a>
+              </Link>
             </div>
           </div>
         </form>

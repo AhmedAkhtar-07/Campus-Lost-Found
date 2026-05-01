@@ -40,6 +40,7 @@ public class SecurityConfig {
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/ping", "/api/auth/register", "/api/auth/login").permitAll()
+                .requestMatchers("/api/auth/forgot-password", "/api/auth/verify-reset-code", "/api/auth/reset-password").permitAll()
                 .requestMatchers("/api/uploads/**").permitAll()
                 .requestMatchers("/api/payments/config").permitAll()
                 .requestMatchers("/api/auth/logout", "/api/auth/me").authenticated()
