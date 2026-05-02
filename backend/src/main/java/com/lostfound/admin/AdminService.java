@@ -163,6 +163,20 @@ public class AdminService {
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Barter listing not found."));
         User owner = l.getOwner();
         String title = l.getTitle();
+        // UC-19 post-cond: notify "relevant users" — pending/accepted offerers lose their offer when the listing dies.
+        java.util.Set<Long> notifiedOfferers = new java.util.HashSet<>();
+        for (BarterOffer o : offerRepo.findByListing_IdOrderByCreatedAtDesc(l.getId())) {
+            if (o.getStatus() != com.lostfound.barter.BarterOfferStatus.REJECTED
+                && o.getStatus() != com.lostfound.barter.BarterOfferStatus.WITHDRAWN
+                && notifiedOfferers.add(o.getOfferer().getId())) {
+                notifications.notify(o.getOfferer(),
+                    NotificationType.ADMIN_CONTENT_REMOVED,
+                    "Barter listing removed: \"" + title + "\"",
+                    "An admin removed the listing your trade offer was attached to. Reason: "
+                        + (reason == null || reason.isBlank() ? "No reason provided." : reason.trim()),
+                    "/me/barter");
+            }
+        }
         // Delete offer photos + offer rows, then listing photos + listing.
         for (BarterOffer o : offerRepo.findByListing_IdOrderByCreatedAtDesc(l.getId())) {
             for (String fn : o.getPhotos()) storage.deleteBarterOfferPhoto(o.getId(), fn);
@@ -179,6 +193,18 @@ public class AdminService {
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Auction not found."));
         User owner = a.getFinder();
         String title = a.getFoundReport().getTitle();
+        // UC-19 post-cond: notify "relevant users" — every distinct bidder loses their bid when the auction dies.
+        java.util.Set<Long> notifiedBidders = new java.util.HashSet<>();
+        for (Bid b : bidRepo.findByAuction_IdOrderByPlacedAtDesc(a.getId())) {
+            if (notifiedBidders.add(b.getBidder().getId())) {
+                notifications.notify(b.getBidder(),
+                    NotificationType.ADMIN_CONTENT_REMOVED,
+                    "Auction removed: \"" + title + "\"",
+                    "An admin removed an auction you bid on. Reason: "
+                        + (reason == null || reason.isBlank() ? "No reason provided." : reason.trim()),
+                    "/me/auctions");
+            }
+        }
         for (Bid b : bidRepo.findByAuction_IdOrderByPlacedAtDesc(a.getId())) bidRepo.delete(b);
         paymentRepo.findByAuction_Id(a.getId()).ifPresent(paymentRepo::delete);
         // Release the report so the finder can manage it again.

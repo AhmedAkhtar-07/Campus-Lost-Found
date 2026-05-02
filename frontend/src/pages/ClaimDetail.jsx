@@ -32,7 +32,10 @@ export default function ClaimDetail() {
     try {
       setClaim(await claimsApi.get(id))
     } catch (e) {
-      setError(e.response?.data?.message || 'Failed to load claim.')
+      const msg = e.response?.status === 404
+        ? 'This claim is no longer available — it may have been removed.'
+        : (e.response?.data?.message || 'Failed to load claim.')
+      setError(msg)
     } finally {
       setLoading(false)
     }

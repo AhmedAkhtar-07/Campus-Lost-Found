@@ -74,7 +74,12 @@ export default function AuctionDetail() {
     setLoading(true)
     setError(null)
     try { setData(await auctionsApi.get(id)) }
-    catch (e) { setError(e.response?.data?.message || 'Failed to load auction.') }
+    catch (e) {
+      const msg = e.response?.status === 404
+        ? 'This auction is no longer available — it may have been removed by an admin.'
+        : (e.response?.data?.message || 'Failed to load auction.')
+      setError(msg)
+    }
     finally { setLoading(false) }
   }
 

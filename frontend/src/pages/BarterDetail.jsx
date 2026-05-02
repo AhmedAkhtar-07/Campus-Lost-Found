@@ -30,7 +30,12 @@ export default function BarterDetail() {
     setLoading(true)
     setError(null)
     try { setData(await barterApi.get(id)) }
-    catch (e) { setError(e.response?.data?.message || 'Failed to load.') }
+    catch (e) {
+      const msg = e.response?.status === 404
+        ? 'This barter listing is no longer available — it may have been removed by its owner or by an admin.'
+        : (e.response?.data?.message || 'Failed to load.')
+      setError(msg)
+    }
     finally { setLoading(false) }
   }
 

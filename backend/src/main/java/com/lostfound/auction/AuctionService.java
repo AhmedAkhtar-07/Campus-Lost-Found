@@ -131,6 +131,15 @@ public class AuctionService {
 
         r.setStatus(ReportStatus.IN_AUCTION);
 
+        // UC-15 step 10: confirm to the finder that the auction is live in the feed.
+        notifications.notify(
+            finder,
+            NotificationType.AUCTION_PUBLISHED,
+            "Your auction is live: \"" + r.getTitle() + "\"",
+            "Starts at PKR " + saved.getStartingPrice() + ". Bidders can place offers now.",
+            "/auctions/" + saved.getId()
+        );
+
         return AuctionDetailResponse.from(saved, List.of(), null,
             finder == null ? null : finder.getId());
     }

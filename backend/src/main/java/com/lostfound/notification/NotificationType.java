@@ -8,13 +8,16 @@ public enum NotificationType {
     CLAIM_WITHDRAWN,       // → finder: claimant withdrew a pending claim
     HANDOVER_FAILED,       // → finder: claimant marked the item as not received after acceptance
     DIRECT_RESPONSE,       // → lost-owner: someone posted a FOUND in response to your LOST
-    REPORT_RETURNED,       // → accepted claimant: finder marked it as handed over
+    REPORT_RETURNED,       // → other party once both sides confirm handover (terminal)
+    HANDOVER_PENDING_CONFIRMATION,  // → other party when first side confirmed; waiting on the second
     REPORT_CANCELLED,      // → accepted claimant: owner cancelled the report
+    REPORT_EXPIRED,        // → owner: their LOST report aged out and was auto-expired
     BARTER_OFFER_SUBMITTED,  // → finder: someone offered a trade on your IN_BARTER item
     BARTER_OFFER_ACCEPTED,   // → offerer: your offer was accepted
     BARTER_OFFER_REJECTED,   // → offerer: your offer was rejected
     BARTER_OFFER_AUTO_REJECTED, // → sibling offerers when another offer was accepted first
     BARTER_TRADE_COMPLETED,     // → the other party once both sides confirm the trade
+    AUCTION_PUBLISHED,          // → finder when their auction goes live (UC-15 step 10)
     AUCTION_OUTBID,             // → previous high bidder
     AUCTION_NEW_BID,            // → auction owner on every new high bid
     AUCTION_FORFEITED,          // → previous winner who didn't pay in time

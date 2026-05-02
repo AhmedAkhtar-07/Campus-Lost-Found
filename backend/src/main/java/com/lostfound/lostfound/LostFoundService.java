@@ -373,7 +373,7 @@ public class LostFoundService {
             .toList();
         for (LostFoundReport r : stale) {
             r.setStatus(ReportStatus.EXPIRED);
-            notifications.notify(r.getOwner(), NotificationType.REPORT_CANCELLED,
+            notifications.notify(r.getOwner(), NotificationType.REPORT_EXPIRED,
                 "Your lost report expired: \"" + r.getTitle() + "\"",
                 "It's been " + LOST_REPORT_EXPIRY_DAYS + " days. Re-post if you still need it.",
                 "/reports/" + r.getId());
@@ -479,7 +479,7 @@ public class LostFoundService {
                 ? "The finder marked this as handed over. Confirm you've received it to close the loop."
                 : "The claimant marked this as received. Confirm you've handed it over to close the loop.";
             notifications.notify(otherParty,
-                NotificationType.REPORT_RETURNED,
+                NotificationType.HANDOVER_PENDING_CONFIRMATION,
                 title, body,
                 asFinder ? ("/claims/" + accepted.getId()) : ("/reports/" + r.getId()));
         }

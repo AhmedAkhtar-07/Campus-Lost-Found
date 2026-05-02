@@ -73,7 +73,11 @@ export default function ReportDetail() {
     try {
       setData(await reportsApi.get(id))
     } catch (e) {
-      setError(e.response?.data?.message || 'Failed to load report.')
+      // UC-09 alt 5: notification may link to deleted content — give a clean message.
+      const msg = e.response?.status === 404
+        ? 'This item is no longer available — it may have been removed by its owner or by an admin.'
+        : (e.response?.data?.message || 'Failed to load report.')
+      setError(msg)
     } finally {
       setLoading(false)
     }
