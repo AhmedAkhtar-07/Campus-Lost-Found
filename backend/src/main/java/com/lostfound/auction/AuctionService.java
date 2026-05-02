@@ -223,9 +223,19 @@ public class AuctionService {
 
         BigDecimal amount = req.amount();
         if (a.getCurrentBid() == null) {
-            if (amount.compareTo(a.getStartingPrice()) < 0) {
+            // First bid: either match the starting price exactly, or jump by at least one
+            // full increment above it. Anything in between would skip the increment rule
+            // and leave the auction on weird non-increment numbers (e.g., 2100 with start=2000,
+            // increment=500 would force the next bid to 2600 instead of the expected 2500).
+            BigDecimal start = a.getStartingPrice();
+            BigDecimal minFirstAbove = start.add(a.getMinimumBidIncrement());
+            boolean equalsStart = amount.compareTo(start) == 0;
+            boolean atOrAboveJump = amount.compareTo(minFirstAbove) >= 0;
+            if (!equalsStart && !atOrAboveJump) {
                 throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "First bid must be at least the starting price (PKR " + a.getStartingPrice() + ").");
+                    "First bid must be exactly PKR " + start
+                        + " (the starting price) or at least PKR " + minFirstAbove
+                        + " (starting + minimum increment).");
             }
         } else {
             BigDecimal minNext = a.getCurrentBid().add(a.getMinimumBidIncrement());
