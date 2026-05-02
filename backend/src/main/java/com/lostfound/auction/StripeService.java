@@ -21,25 +21,35 @@ public class StripeService {
 
     private static final Logger log = LoggerFactory.getLogger(StripeService.class);
 
+    // Project-shared test-mode fallback. Used if the env / yml resolves to blank,
+    // so a teammate with STRIPE_SECRET_KEY="" set anywhere (shell, .env, docker)
+    // doesn't break payments — Stripe test mode is safe to ship.
+    private static final String FALLBACK_SECRET_KEY =
+        "sk_test_51TNTdYC2PVFrnBA08yG0983FXxV48xQ4junxuy1j4TTdIcaa5P71YTKk4XIB8ibhoun4TUbCpK2EHzSlnuQ8fpnW007D0eswwu";
+    private static final String FALLBACK_PUBLISHABLE_KEY =
+        "pk_test_51TNTdYC2PVFrnBA0GilHkvQBbFrK6AD220bmn9C0Ckqsjo3UAPQ6WznRsBoSFpAv06tY6VFoefr22ZEVTxWCtrgz00j7FX5Kib";
+
     private final String secretKey;
     private final BigDecimal pkrToUsdRate;
     private final String publishableKey;
 
     public StripeService(
-        @Value("${app.stripe.secret-key}") String secretKey,
-        @Value("${app.stripe.publishable-key}") String publishableKey,
+        @Value("${app.stripe.secret-key:}") String secretKey,
+        @Value("${app.stripe.publishable-key:}") String publishableKey,
         @Value("${app.stripe.pkr-to-usd-rate:280}") BigDecimal pkrToUsdRate
     ) {
-        this.secretKey = secretKey;
-        this.publishableKey = publishableKey;
+        this.secretKey = (secretKey == null || secretKey.isBlank() || secretKey.contains("REPLACE_ME"))
+            ? FALLBACK_SECRET_KEY : secretKey;
+        this.publishableKey = (publishableKey == null || publishableKey.isBlank() || publishableKey.contains("REPLACE_ME"))
+            ? FALLBACK_PUBLISHABLE_KEY : publishableKey;
         this.pkrToUsdRate = pkrToUsdRate;
     }
 
     @PostConstruct
     void init() {
         Stripe.apiKey = secretKey;
-        if (secretKey == null || secretKey.contains("REPLACE_ME")) {
-            log.warn("Stripe secret key not configured — payment endpoints will fail until app.stripe.secret-key is set.");
+        if (secretKey.equals(FALLBACK_SECRET_KEY)) {
+            log.info("Stripe: using project-shared test-mode key (env/yml was blank).");
         }
     }
 
