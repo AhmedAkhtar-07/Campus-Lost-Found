@@ -61,6 +61,8 @@ public class BarterService {
         l.setCategory(req.category());
         l.setDescription(req.description().trim());
         l.setLocation(req.location() == null ? null : req.location().trim());
+        l.setItemCondition(req.itemCondition() == null || req.itemCondition().isBlank()
+            ? null : req.itemCondition().trim());
         l.setWantsCategory(req.wantsCategory());
         l.setWantsDescription(req.wantsDescription().trim());
         l.setContactPreference(req.contactPreference());
@@ -83,6 +85,8 @@ public class BarterService {
         l.setCategory(req.category());
         l.setDescription(req.description().trim());
         l.setLocation(req.location() == null ? null : req.location().trim());
+        l.setItemCondition(req.itemCondition() == null || req.itemCondition().isBlank()
+            ? null : req.itemCondition().trim());
         l.setWantsCategory(req.wantsCategory());
         l.setWantsDescription(req.wantsDescription().trim());
         l.setContactPreference(req.contactPreference());
@@ -165,6 +169,9 @@ public class BarterService {
         Specification<BarterListing> spec = (root, cq, cb) -> {
             List<Predicate> preds = new ArrayList<>();
             preds.add(cb.equal(root.get("status"), BarterListingStatus.ACTIVE));
+            // UC-20: hide content from blocked users on the public feed.
+            preds.add(cb.equal(root.get("owner").get("accountStatus"),
+                com.lostfound.auth.AccountStatus.ACTIVE));
             if (category != null) preds.add(cb.equal(root.get("category"), category));
             if (q != null && !q.isBlank()) {
                 // Word-prefix match (pad with leading space) so "pen" doesn't match "open".
@@ -321,6 +328,13 @@ public class BarterService {
         if (o.getStatus() != BarterOfferStatus.PENDING) {
             throw new ApiException(HttpStatus.CONFLICT,
                 "Offer is already " + o.getStatus().name().toLowerCase() + ".");
+        }
+        // UC-12: trade offers must include at least one photo. Frontend enforces it
+        // at submit time; this is the server-side belt-and-suspenders guard so
+        // photoless offers (e.g. from a hand-rolled API call) can't be accepted.
+        if (o.getPhotos() == null || o.getPhotos().isEmpty()) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                "This offer has no photos and can't be accepted. Reject it instead.");
         }
         BarterListing l = o.getListing();
         if (l.getStatus() != BarterListingStatus.ACTIVE) {

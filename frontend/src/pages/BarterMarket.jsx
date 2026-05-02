@@ -66,8 +66,17 @@ export default function BarterMarket() {
             <p className="muted italic-fancy">Loading…</p>
           ) : (data.content?.length ?? 0) === 0 ? (
             <div className="empty-state">
-              <p className="display" style={{ fontSize: 'var(--fs-lg)' }}>No listings yet.</p>
-              <p className="muted">Be the first — list something you'd like to trade.</p>
+              {filters.q || filters.category ? (
+                <>
+                  <p className="display" style={{ fontSize: 'var(--fs-lg)' }}>No matching listings found.</p>
+                  <p className="muted">Try clearing filters or search a different term.</p>
+                </>
+              ) : (
+                <>
+                  <p className="display" style={{ fontSize: 'var(--fs-lg)' }}>No listings yet.</p>
+                  <p className="muted">Be the first — list something you'd like to trade.</p>
+                </>
+              )}
             </div>
           ) : (
             <div className="report-grid">

@@ -92,6 +92,7 @@ export default function AdminAnalytics() {
     add('Reports by status', data.reportsByStatus)
     add('Reports by type', data.reportsByType)
     add('Reports by category', data.reportsByCategory)
+    add('Top locations', data.topLocations)
     add('Claims by status', data.claimsByStatus)
     add('Auctions by status', data.auctionsByStatus)
     add('Barters by status', data.bartersByStatus)
@@ -182,6 +183,11 @@ export default function AdminAnalytics() {
               <section className="form-card">
                 <span className="eyebrow">Reports by category</span>
                 <Breakdown map={data.reportsByCategory} total={data.totalReports} />
+              </section>
+
+              <section className="form-card">
+                <span className="eyebrow">Most common locations</span>
+                <Breakdown map={data.topLocations} total={data.totalReports} />
               </section>
 
               <section className="form-card">

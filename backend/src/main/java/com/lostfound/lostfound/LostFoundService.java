@@ -209,6 +209,9 @@ public class LostFoundService {
             }
             if (type != null) preds.add(cb.equal(root.get("type"), type));
             if (category != null) preds.add(cb.equal(root.get("category"), category));
+            // UC-20: hide content from blocked users on the public feed.
+            preds.add(cb.equal(root.get("owner").get("accountStatus"),
+                com.lostfound.auth.AccountStatus.ACTIVE));
             if (q != null && !q.isBlank()) {
                 // Word-prefix match: pad each field with a leading space and look for
                 // " <q>" so "pen" matches " blue pen" / " pencil" but NOT " open cafe".
@@ -338,6 +341,47 @@ public class LostFoundService {
         }
         return ReportResponse.from(r);
     }
+
+    /** UC-07: owner manually marks their LOST report as expired. */
+    @Transactional
+    public ReportResponse markExpired(Long id, User owner) {
+        LostFoundReport r = mustOwn(id, owner);
+        if (r.getType() != ReportType.LOST) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                "Only LOST reports can be marked expired. FOUND reports go to auction or cancellation.");
+        }
+        if (r.getStatus() != ReportStatus.ACTIVE) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                "Only ACTIVE LOST reports can be expired (current: " + r.getStatus() + ").");
+        }
+        r.setStatus(ReportStatus.EXPIRED);
+        return ReportResponse.from(r);
+    }
+
+    /**
+     * UC-07 alt step 8: scheduler auto-expires stale LOST reports older than the threshold.
+     * Runs hourly. FOUND reports are NOT touched — they have the auction path instead.
+     */
+    @org.springframework.scheduling.annotation.Scheduled(fixedRate = 3_600_000L) // every 1 hour
+    @Transactional
+    public void autoExpireStaleLostReports() {
+        java.time.Instant cutoff = java.time.Instant.now().minus(java.time.Duration.ofDays(LOST_REPORT_EXPIRY_DAYS));
+        List<LostFoundReport> stale = reportRepository.findAll().stream()
+            .filter(r -> r.getType() == ReportType.LOST)
+            .filter(r -> r.getStatus() == ReportStatus.ACTIVE)
+            .filter(r -> r.getCreatedAt() != null && r.getCreatedAt().isBefore(cutoff))
+            .toList();
+        for (LostFoundReport r : stale) {
+            r.setStatus(ReportStatus.EXPIRED);
+            notifications.notify(r.getOwner(), NotificationType.REPORT_CANCELLED,
+                "Your lost report expired: \"" + r.getTitle() + "\"",
+                "It's been " + LOST_REPORT_EXPIRY_DAYS + " days. Re-post if you still need it.",
+                "/reports/" + r.getId());
+        }
+    }
+
+    /** UC-07 alt: how long a LOST report can sit ACTIVE before auto-expiry. */
+    public static final int LOST_REPORT_EXPIRY_DAYS = 30;
 
     @Transactional
     public ReportResponse updateStatus(Long id, ReportStatus newStatus, User currentUser) {

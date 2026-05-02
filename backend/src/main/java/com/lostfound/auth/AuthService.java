@@ -15,8 +15,20 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.ConcurrentHashMap;
+
 @Service
 public class AuthService {
+
+    // NFR-6: lock account 5 min after 5 failed attempts (per email).
+    // In-memory — resets on backend restart, which is fine for a fresh-start demo.
+    private static final int MAX_FAILED_ATTEMPTS = 5;
+    private static final Duration LOCKOUT_WINDOW = Duration.ofMinutes(5);
+    private final ConcurrentHashMap<String, AttemptState> attempts = new ConcurrentHashMap<>();
+
+    private record AttemptState(int count, Instant lockedUntil) {}
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -53,21 +65,45 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
+        String email = request.email().toLowerCase().trim();
+
+        // NFR-6: refuse if email is currently in lockout window.
+        AttemptState state = attempts.get(email);
+        if (state != null && state.lockedUntil() != null && state.lockedUntil().isAfter(Instant.now())) {
+            long secondsLeft = Duration.between(Instant.now(), state.lockedUntil()).getSeconds();
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                "Too many failed attempts. Try again in " + Math.max(1, secondsLeft) + " seconds.");
+        }
+
         try {
             authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.email().toLowerCase().trim(), request.password())
+                new UsernamePasswordAuthenticationToken(email, request.password())
             );
         } catch (LockedException | DisabledException e) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Account is blocked. Contact support.");
         } catch (BadCredentialsException e) {
+            recordFailure(email);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
         }
 
-        User user = userRepository.findByEmail(request.email().toLowerCase().trim())
+        // Successful login → clear any prior failure counter for this email.
+        attempts.remove(email);
+
+        User user = userRepository.findByEmail(email)
             .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Invalid email or password."));
 
         String token = jwtService.generate(user);
         return new AuthResponse(token, jwtService.getExpirationMs(), UserResponse.from(user));
+    }
+
+    private void recordFailure(String email) {
+        attempts.compute(email, (k, prev) -> {
+            int newCount = (prev == null ? 0 : prev.count()) + 1;
+            Instant lockedUntil = newCount >= MAX_FAILED_ATTEMPTS
+                ? Instant.now().plus(LOCKOUT_WINDOW)
+                : null;
+            return new AttemptState(newCount, lockedUntil);
+        });
     }
 
     public UserResponse updateProfile(User user, UpdateProfileRequest request) {

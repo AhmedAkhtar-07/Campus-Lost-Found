@@ -94,10 +94,15 @@ export default function AdminModeration() {
             <p className="muted">All content across every status. Sorted by most recent.</p>
           </div>
 
-          <div className="cluster" style={{ gap: 'var(--s-2)' }}>
-            <TabBtn active={tab === 'reports'} onClick={() => switchTab('reports')}>Reports</TabBtn>
-            <TabBtn active={tab === 'barters'} onClick={() => switchTab('barters')}>Barter listings</TabBtn>
-            <TabBtn active={tab === 'auctions'} onClick={() => switchTab('auctions')}>Auctions</TabBtn>
+          <div className="stack-sm">
+            <span className="small muted" style={{ letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+              Filter content by type
+            </span>
+            <div className="cluster" style={{ gap: 'var(--s-2)' }}>
+              <TabBtn active={tab === 'reports'} onClick={() => switchTab('reports')}>Lost &amp; Found</TabBtn>
+              <TabBtn active={tab === 'barters'} onClick={() => switchTab('barters')}>Barter listings</TabBtn>
+              <TabBtn active={tab === 'auctions'} onClick={() => switchTab('auctions')}>Auctions</TabBtn>
+            </div>
           </div>
 
           <section className="form-card">

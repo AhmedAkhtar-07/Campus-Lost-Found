@@ -147,10 +147,14 @@ public class AuctionService {
                 .when(cb.equal(root.get("status"), AuctionStatus.LIVE), 0)
                 .otherwise(1);
             cq.orderBy(cb.asc(statusOrder), cb.asc(root.get("endsAt")));
-            return cb.or(
+            // UC-20: hide auctions whose finder has been blocked.
+            jakarta.persistence.criteria.Predicate notBlocked = cb.equal(
+                root.get("finder").get("accountStatus"), com.lostfound.auth.AccountStatus.ACTIVE);
+            jakarta.persistence.criteria.Predicate liveOrEnded = cb.or(
                 cb.equal(root.get("status"), AuctionStatus.LIVE),
                 cb.equal(root.get("status"), AuctionStatus.ENDED)
             );
+            return cb.and(notBlocked, liveOrEnded);
         };
         Page<Auction> page1 = auctionRepo.findAll(spec, pageable);
         Instant now = Instant.now();
@@ -452,6 +456,13 @@ public class AuctionService {
             NotificationType.AUCTION_PAID,
             "Winner paid for \"" + a.getFoundReport().getTitle() + "\"",
             "PKR " + a.getFinalPrice() + " received. Arrange the handover and confirm completion.",
+            "/auctions/" + a.getId()
+        );
+        notifications.notify(
+            payer,
+            NotificationType.AUCTION_PAYMENT_CONFIRMED,
+            "Payment confirmed for \"" + a.getFoundReport().getTitle() + "\"",
+            "PKR " + a.getFinalPrice() + " was charged successfully. Coordinate handover with the finder.",
             "/auctions/" + a.getId()
         );
 

@@ -27,6 +27,8 @@ export const reportsApi = {
     client.post(`/reports/${id}/confirm-receipt`).then((r) => r.data),
   confirmHandover: (id) =>
     client.post(`/reports/${id}/confirm-handover`).then((r) => r.data),
+  expire: (id) =>
+    client.post(`/reports/${id}/expire`).then((r) => r.data),
   uploadPhotos: (id, files) => {
     const fd = new FormData()
     for (const f of files) fd.append('files', f)

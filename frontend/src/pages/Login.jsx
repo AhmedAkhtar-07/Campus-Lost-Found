@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import PasswordInput from '../components/PasswordInput'
 
@@ -17,6 +17,8 @@ function validate(form) {
 export default function Login() {
   const { login } = useAuth()
   const navigate = useNavigate()
+  const [search] = useSearchParams()
+  const idleNotice = search.get('reason') === 'idle'
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
   const [touched, setTouched] = useState({})
@@ -103,6 +105,11 @@ export default function Login() {
                 {showErr('password') && <span className="field-error">{errors.password}</span>}
               </div>
 
+              {idleNotice && !serverError && (
+                <div className="alert alert--outline" role="status">
+                  Signed out after 30 minutes of inactivity. Please sign in again.
+                </div>
+              )}
               {serverError && <div className="alert" role="alert">{serverError}</div>}
 
               <button type="submit" className="btn btn--pill btn--block" disabled={submitting}>

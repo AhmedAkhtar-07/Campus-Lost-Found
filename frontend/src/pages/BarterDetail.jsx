@@ -10,7 +10,7 @@ import { ITEM_CATEGORIES, prettyEnum } from '../api/reports'
 
 function listingBanner(l) {
   if (l.status === 'AGREED') return `Trade agreed — both parties need to confirm completion below.`
-  if (l.status === 'COMPLETED') return `Trade completed.`
+  if (l.status === 'COMPLETED') return `Trade already completed. No further action is possible on this listing.`
   if (l.status === 'CANCELLED') return `This listing was cancelled.`
   return null
 }
@@ -121,6 +121,7 @@ export default function BarterDetail() {
             <span className="eyebrow">Listing details</span>
             <dl className="kv" style={{ marginTop: 12 }}>
               <dt>Category</dt><dd>{prettyEnum(l.category)}</dd>
+              {l.itemCondition && (<><dt>Condition</dt><dd>{l.itemCondition}</dd></>)}
               {l.location && (<><dt>Location</dt><dd>{l.location}</dd></>)}
               <dt>Contact via</dt><dd>{prettyEnum(l.contactPreference)}</dd>
             </dl>
@@ -178,21 +179,29 @@ export default function BarterDetail() {
           )}
 
           {/* Incoming offers (owner, only for ACTIVE listings; once AGREED, accepted offer block below shows it) */}
-          {l.isOwner && l.status === 'ACTIVE' && data.incomingOffers?.length > 0 && (
+          {l.isOwner && l.status === 'ACTIVE' && (
             <section className="form-card">
               <span className="eyebrow">Incoming offers</span>
-              <p className="small muted" style={{ marginTop: 4 }}>
-                Accept the one you like — others will be auto-rejected.
-              </p>
-              <div className="stack" style={{ marginTop: 16 }}>
-                {data.incomingOffers.map((o) => (
-                  <IncomingOfferCard
-                    key={o.id} offer={o} busy={busy}
-                    onAccept={() => acceptOffer(o.id)}
-                    onReject={(reason) => rejectOffer(o.id, reason)}
-                  />
-                ))}
-              </div>
+              {data.incomingOffers?.length > 0 ? (
+                <>
+                  <p className="small muted" style={{ marginTop: 4 }}>
+                    Accept the one you like — others will be auto-rejected.
+                  </p>
+                  <div className="stack" style={{ marginTop: 16 }}>
+                    {data.incomingOffers.map((o) => (
+                      <IncomingOfferCard
+                        key={o.id} offer={o} busy={busy}
+                        onAccept={() => acceptOffer(o.id)}
+                        onReject={(reason) => rejectOffer(o.id, reason)}
+                      />
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="small muted" style={{ marginTop: 8 }}>
+                  No trade requests received yet. Once someone proposes a trade, you'll see it here.
+                </p>
+              )}
             </section>
           )}
 

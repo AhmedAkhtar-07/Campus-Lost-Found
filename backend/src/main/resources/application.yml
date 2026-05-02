@@ -43,7 +43,8 @@ app:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173}
   jwt:
     secret: ${JWT_SECRET:change-this-in-production-dev-only-secret-must-be-at-least-32-bytes-long-0123456789}
-    expiration-ms: 86400000  # 24 hours
+    # 1 hour absolute backstop. Frontend idle-timer enforces NFR-9's 30-min sliding inactivity window.
+    expiration-ms: 3600000
   admin:
     seed-email: admin@lostfound.local
     seed-password: admin123

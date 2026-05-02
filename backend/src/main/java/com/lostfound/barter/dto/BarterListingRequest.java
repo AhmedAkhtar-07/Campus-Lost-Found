@@ -11,6 +11,7 @@ public record BarterListingRequest(
     @NotNull ItemCategory category,
     @NotBlank @Size(max = 1000) String description,
     @Size(max = 200) String location,
+    @Size(max = 60) String itemCondition,
     @NotNull ItemCategory wantsCategory,
     @NotBlank @Size(max = 1000) String wantsDescription,
     @NotNull ContactPreference contactPreference,

@@ -272,6 +272,8 @@ class BarterServiceTest {
         o.setOfferCategory(ItemCategory.OTHER);
         o.setOfferDescription("desc");
         o.setStatus(BarterOfferStatus.PENDING);
+        // M7: server-side accept guard requires at least one photo on the offer.
+        o.setPhotos(new ArrayList<>(List.of("offer-photo.jpg")));
         setField(o, "createdAt", Instant.now());
         return o;
     }

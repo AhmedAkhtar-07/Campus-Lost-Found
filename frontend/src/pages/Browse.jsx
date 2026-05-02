@@ -67,8 +67,17 @@ export default function Browse() {
             <p className="muted italic-fancy">Loading…</p>
           ) : data.items.length === 0 ? (
             <div className="empty-state">
-              <p className="display" style={{ fontSize: 'var(--fs-lg)' }}>No results.</p>
-              <p className="muted">Try clearing filters or post the first report.</p>
+              {filters.q || filters.type || filters.category ? (
+                <>
+                  <p className="display" style={{ fontSize: 'var(--fs-lg)' }}>No matching results found.</p>
+                  <p className="muted">Try clearing filters or searching a different term.</p>
+                </>
+              ) : (
+                <>
+                  <p className="display" style={{ fontSize: 'var(--fs-lg)' }}>No reports yet.</p>
+                  <p className="muted">Post the first one — others will see it instantly.</p>
+                </>
+              )}
             </div>
           ) : (
             <div className="report-grid">

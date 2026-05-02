@@ -13,6 +13,7 @@ export default function BarterNew() {
     category: 'OTHER',
     description: '',
     location: '',
+    itemCondition: '',
     wantsCategory: 'OTHER',
     wantsDescription: '',
     contactPreference: 'EMAIL',
@@ -33,6 +34,7 @@ export default function BarterNew() {
         ...form,
         contactPhone: needsPhone(form.contactPreference) ? form.contactPhone.trim() : null,
         location: form.location.trim() || null,
+        itemCondition: form.itemCondition || null,
       }
       const created = await barterApi.create(body)
       if (photos.length > 0) {
@@ -85,6 +87,18 @@ export default function BarterNew() {
                 <input id="location" className="input" maxLength={200}
                   value={form.location} onChange={(e) => set('location', e.target.value)}
                   placeholder="e.g. Library lobby" />
+              </div>
+
+              <div className="field">
+                <label htmlFor="itemCondition">Condition</label>
+                <select id="itemCondition" className="input"
+                  value={form.itemCondition} onChange={(e) => set('itemCondition', e.target.value)}>
+                  <option value="">— Select —</option>
+                  <option value="Like new">Like new</option>
+                  <option value="Good">Good</option>
+                  <option value="Fair">Fair</option>
+                  <option value="Used">Used</option>
+                </select>
               </div>
 
               <div className="field form-grid__full">

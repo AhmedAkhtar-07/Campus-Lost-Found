@@ -32,6 +32,7 @@ export default function BarterEdit() {
           category: l.category,
           description: l.description,
           location: l.location || '',
+          itemCondition: l.itemCondition || '',
           wantsCategory: l.wantsCategory,
           wantsDescription: l.wantsDescription,
           contactPreference: l.contactPreference,
@@ -54,6 +55,7 @@ export default function BarterEdit() {
         ...form,
         contactPhone: needsPhone(form.contactPreference) ? form.contactPhone.trim() : null,
         location: form.location.trim() || null,
+        itemCondition: form.itemCondition || null,
       }
       await barterApi.update(id, body)
       if (newPhotos.length > 0) {
@@ -115,6 +117,18 @@ export default function BarterEdit() {
                 <label htmlFor="location">Preferred meeting spot (optional)</label>
                 <input id="location" className="input" maxLength={200}
                   value={form.location} onChange={(e) => set('location', e.target.value)} />
+              </div>
+
+              <div className="field">
+                <label htmlFor="itemCondition">Condition</label>
+                <select id="itemCondition" className="input"
+                  value={form.itemCondition} onChange={(e) => set('itemCondition', e.target.value)}>
+                  <option value="">— Select —</option>
+                  <option value="Like new">Like new</option>
+                  <option value="Good">Good</option>
+                  <option value="Fair">Fair</option>
+                  <option value="Used">Used</option>
+                </select>
               </div>
 
               <div className="field form-grid__full">

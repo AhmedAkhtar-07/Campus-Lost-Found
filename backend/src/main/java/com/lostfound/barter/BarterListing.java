@@ -49,6 +49,10 @@ public class BarterListing {
     @Column(length = 200)
     private String location;
 
+    /** Free-text condition (e.g. "Like new", "Good", "Fair"). Optional. */
+    @Column(length = 60)
+    private String itemCondition;
+
     /** Category they want in exchange. */
     @Enumerated(EnumType.STRING)
     @Column(name = "wants_category", nullable = false, length = 30)
@@ -106,6 +110,9 @@ public class BarterListing {
 
     public String getLocation() { return location; }
     public void setLocation(String location) { this.location = location; }
+
+    public String getItemCondition() { return itemCondition; }
+    public void setItemCondition(String itemCondition) { this.itemCondition = itemCondition; }
 
     public ItemCategory getWantsCategory() { return wantsCategory; }
     public void setWantsCategory(ItemCategory wantsCategory) { this.wantsCategory = wantsCategory; }

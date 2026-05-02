@@ -434,6 +434,25 @@ export default function ReportDetail() {
                     Mark as recovered
                   </button>
                 )}
+                {isLostRecover && (
+                  <button
+                    className="btn btn--ghost btn--sm" disabled={busy}
+                    onClick={async () => {
+                      if (!window.confirm('Mark this lost report as expired? It will be hidden from the public feed.')) return
+                      try {
+                        setBusy(true)
+                        await reportsApi.expire(r.id)
+                        await load()
+                      } catch (e) {
+                        setError(e.response?.data?.message || 'Could not mark as expired.')
+                      } finally {
+                        setBusy(false)
+                      }
+                    }}
+                  >
+                    Mark as expired
+                  </button>
+                )}
                 {canCancel && (
                   <button
                     className="btn btn--ghost btn--sm" disabled={busy}
@@ -666,10 +685,14 @@ function StartAuctionSection({ reportId, onStarted }) {
           <span className="small muted">Each bid must beat the current by at least this much.</span>
         </div>
         <div className="field">
-          <label htmlFor="durationDays">Duration (days, 1–7)</label>
-          <input id="durationDays" type="number" min="1" max="7" step="1"
-            className="input" required
-            value={durationDays} onChange={(e) => setDurationDays(e.target.value)} />
+          <label htmlFor="durationDays">Duration</label>
+          <select id="durationDays" className="input" required
+            value={durationDays} onChange={(e) => setDurationDays(e.target.value)}>
+            <option value="1">1 day</option>
+            <option value="3">3 days</option>
+            <option value="5">5 days</option>
+            <option value="7">7 days</option>
+          </select>
         </div>
         {err && <div className="alert">{err}</div>}
         <div style={{ display: 'flex', gap: 'var(--s-3)' }}>

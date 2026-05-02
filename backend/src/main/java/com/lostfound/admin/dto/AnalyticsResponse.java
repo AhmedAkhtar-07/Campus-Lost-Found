@@ -11,6 +11,8 @@ public record AnalyticsResponse(
     Map<String, Long> reportsByStatus,
     Map<String, Long> reportsByType,
     Map<String, Long> reportsByCategory,
+    /** Most common locations across all reports — top 5, descending count. */
+    Map<String, Long> topLocations,
     long totalClaims,
     Map<String, Long> claimsByStatus,
     long totalAuctions,

@@ -270,6 +270,20 @@ public class AdminService {
             .collect(Collectors.groupingBy(r -> r.getType().name(), Collectors.counting()));
         Map<String, Long> reportsByCategory = reports.stream()
             .collect(Collectors.groupingBy(r -> r.getCategory().name(), Collectors.counting()));
+        // Top 5 locations by frequency (case-insensitive grouping).
+        Map<String, Long> topLocations = reports.stream()
+            .map(r -> r.getLocation() == null ? "" : r.getLocation().trim())
+            .filter(s -> !s.isEmpty())
+            .collect(Collectors.groupingBy(String::toLowerCase, Collectors.counting()))
+            .entrySet().stream()
+            .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+            .limit(5)
+            .collect(Collectors.toMap(
+                e -> e.getKey().substring(0, 1).toUpperCase() + e.getKey().substring(1),
+                Map.Entry::getValue,
+                (a, b) -> a,
+                java.util.LinkedHashMap::new
+            ));
 
         List<ClaimRequest> claims = claimRepo.findAll().stream()
             .filter(c -> inRange.test(c.getCreatedAt())).toList();
@@ -294,7 +308,7 @@ public class AdminService {
 
         return new AnalyticsResponse(
             totalUsers, active, blocked,
-            reports.size(), reportsByStatus, reportsByType, reportsByCategory,
+            reports.size(), reportsByStatus, reportsByType, reportsByCategory, topLocations,
             claims.size(), claimsByStatus,
             auctions.size(), auctionsByStatus, revenue,
             barters.size(), bartersByStatus

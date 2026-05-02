@@ -124,6 +124,16 @@ public class LostFoundController {
         return ResponseEntity.ok(service.confirmHandover(id, principal.getUser(), true));
     }
 
+    // UC-07 alt: owner manually marks their LOST report as expired.
+    @PostMapping("/{id}/expire")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<ReportResponse> expire(
+        @PathVariable Long id,
+        @AuthenticationPrincipal AppUserDetails principal
+    ) {
+        return ResponseEntity.ok(service.markExpired(id, principal.getUser()));
+    }
+
     // UC-19: Admin moderation — hard delete (Phase 1 explicitly uses "Delete")
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
