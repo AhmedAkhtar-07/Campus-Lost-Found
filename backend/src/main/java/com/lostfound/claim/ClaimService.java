@@ -234,7 +234,7 @@ public class ClaimService {
             c.getClaimant(),
             NotificationType.CLAIM_REJECTED,
             "Your claim on \"" + c.getFoundReport().getTitle() + "\" was rejected",
-            "Reason: " + reason.name().replace('_', ' ').toLowerCase() + ".",
+            "Reason: " + prettify(reason.name()) + ".",
             "/claims/" + c.getId()
         );
 
@@ -256,6 +256,19 @@ public class ClaimService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "You cannot claim your own found item.");
         }
         return List.copyOf(report.getVerificationQuestions());
+    }
+
+    /** Convert ENUM_LIKE_THIS into "Enum Like This" for user-facing notification text. */
+    private static String prettify(String enumName) {
+        if (enumName == null || enumName.isEmpty()) return "";
+        String[] parts = enumName.toLowerCase().split("_");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (parts[i].isEmpty()) continue;
+            if (i > 0) sb.append(' ');
+            sb.append(Character.toUpperCase(parts[i].charAt(0))).append(parts[i].substring(1));
+        }
+        return sb.toString();
     }
 
     private ClaimRequest mustBeFinder(Long claimId, User finder) {

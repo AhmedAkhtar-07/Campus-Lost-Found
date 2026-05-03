@@ -264,8 +264,8 @@ public class AuctionService {
             notifications.notify(
                 prev,
                 NotificationType.AUCTION_OUTBID,
-                "You've been outbid on \"" + a.getFoundReport().getTitle() + "\"",
-                "New high bid: PKR " + amount + " (was PKR " + prevAmt + "). Bid again if you still want it.",
+                "Outbid on \"" + a.getFoundReport().getTitle() + "\" — new high PKR " + amount,
+                "Was PKR " + prevAmt + ". Bid again if you still want it.",
                 "/auctions/" + a.getId()
             );
         }
@@ -461,6 +461,15 @@ public class AuctionService {
         PaymentIntent pi = stripe.retrievePaymentIntent(p.getStripePaymentIntentId());
         if (!"succeeded".equals(pi.getStatus())) {
             p.setStatus(PaymentStatus.FAILED);
+            // N7: tell the winner so the bell shows a record + retry link, not just a transient
+            // toast. Helps if they close the tab between the failed attempt and the deadline.
+            notifications.notify(
+                payer,
+                NotificationType.AUCTION_PAYMENT_FAILED,
+                "Payment failed for \"" + a.getFoundReport().getTitle() + "\"",
+                "Stripe declined the payment (status: " + pi.getStatus() + "). Retry before the payment window expires.",
+                "/auctions/" + a.getId()
+            );
             throw new ApiException(HttpStatus.PAYMENT_REQUIRED,
                 "Stripe says the payment is not succeeded (status: " + pi.getStatus() + ").");
         }
@@ -512,12 +521,20 @@ public class AuctionService {
         if (a.getFinderConfirmedAt() != null && a.getWinnerConfirmedAt() != null) {
             a.setStatus(AuctionStatus.COMPLETED);
             a.getFoundReport().setStatus(ReportStatus.RETURNED);
+            // N6: notify BOTH parties so the second confirmer (actor) also gets the record.
             User other = isFinder ? a.getWinner() : a.getFinder();
             notifications.notify(
                 other,
                 NotificationType.AUCTION_COMPLETED,
                 "Auction completed: \"" + a.getFoundReport().getTitle() + "\"",
                 "Both parties confirmed the handover.",
+                "/auctions/" + a.getId()
+            );
+            notifications.notify(
+                user,
+                NotificationType.AUCTION_COMPLETED,
+                "Auction completed: \"" + a.getFoundReport().getTitle() + "\"",
+                "You and " + other.getName() + " both confirmed — the handover is done.",
                 "/auctions/" + a.getId()
             );
         }

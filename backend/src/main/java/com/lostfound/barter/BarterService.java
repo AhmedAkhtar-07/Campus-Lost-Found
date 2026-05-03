@@ -387,7 +387,7 @@ public class BarterService {
             o.getOfferer(),
             NotificationType.BARTER_OFFER_REJECTED,
             "Your offer on \"" + o.getListing().getTitle() + "\" was rejected",
-            "Reason: " + reason.name().replace('_', ' ').toLowerCase() + ".",
+            "Reason: " + prettify(reason.name()) + ".",
             "/barter/" + o.getListing().getId()
         );
 
@@ -434,7 +434,8 @@ public class BarterService {
 
         if (o.getOwnerConfirmedAt() != null && o.getOffererConfirmedAt() != null) {
             l.setStatus(BarterListingStatus.COMPLETED);
-            // Notify the *other* party that the trade is fully confirmed.
+            // N5: notify BOTH parties so the second confirmer (the actor) also gets a record
+            // in their bell — otherwise only the first confirmer learns about completion.
             User other = isOwner ? o.getOfferer() : l.getOwner();
             notifications.notify(
                 other,
@@ -443,12 +444,32 @@ public class BarterService {
                 "Both parties confirmed the exchange.",
                 "/barter/" + l.getId()
             );
+            notifications.notify(
+                user,
+                NotificationType.BARTER_TRADE_COMPLETED,
+                "Trade completed: \"" + l.getTitle() + "\"",
+                "You and " + other.getName() + " both confirmed — the exchange is done.",
+                "/barter/" + l.getId()
+            );
         }
 
         return BarterOfferResponse.from(o, isOwner, isOfferer);
     }
 
     // ========== helpers ==========
+
+    /** Convert ENUM_LIKE_THIS into "Enum Like This" for user-facing notification text. */
+    private static String prettify(String enumName) {
+        if (enumName == null || enumName.isEmpty()) return "";
+        String[] parts = enumName.toLowerCase().split("_");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (parts[i].isEmpty()) continue;
+            if (i > 0) sb.append(' ');
+            sb.append(Character.toUpperCase(parts[i].charAt(0))).append(parts[i].substring(1));
+        }
+        return sb.toString();
+    }
 
     private BarterListing mustOwnListing(Long id, User owner) {
         BarterListing l = listingRepo.findById(id)

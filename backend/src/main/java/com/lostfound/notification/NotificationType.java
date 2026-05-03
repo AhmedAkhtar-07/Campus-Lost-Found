@@ -26,6 +26,7 @@ public enum NotificationType {
     AUCTION_NO_BIDS,            // → finder when auction ends with no bids
     AUCTION_PAID,               // → finder when winner pays
     AUCTION_PAYMENT_CONFIRMED,  // → winner when their payment succeeds
+    AUCTION_PAYMENT_FAILED,     // → winner when Stripe declines / fails
     AUCTION_COMPLETED,          // → other party once both confirm handover
     ADMIN_ACCOUNT_BLOCKED,      // → user: admin blocked the account
     ADMIN_ACCOUNT_UNBLOCKED,    // → user: admin restored the account
