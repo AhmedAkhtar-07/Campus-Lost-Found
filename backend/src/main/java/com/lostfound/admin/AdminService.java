@@ -108,14 +108,21 @@ public class AdminService {
             }
             return cb.and(preds.toArray(new Predicate[0]));
         };
-        // Pre-fetch all report owners in one query to avoid N+1 (counts per user).
+        // UC-20 step 2: list shows status, join date, and activity metrics —
+        // counts of reports/barters/auctions per user.
         Page<User> users = userRepo.findAll(spec, pageable);
         Map<Long, Long> reportCounts = new HashMap<>();
+        Map<Long, Long> barterCounts = new HashMap<>();
+        Map<Long, Long> auctionCounts = new HashMap<>();
         for (User u : users.getContent()) {
-            reportCounts.put(u.getId(),
-                (long) reportRepo.findByOwner_IdOrderByCreatedAtDesc(u.getId()).size());
+            reportCounts.put(u.getId(), (long) reportRepo.findByOwner_IdOrderByCreatedAtDesc(u.getId()).size());
+            barterCounts.put(u.getId(), (long) barterRepo.findByOwner_IdOrderByCreatedAtDesc(u.getId()).size());
+            auctionCounts.put(u.getId(), (long) auctionRepo.findByFinder_IdOrderByStartsAtDesc(u.getId()).size());
         }
-        return users.map(u -> AdminUserResponse.from(u, reportCounts.getOrDefault(u.getId(), 0L)));
+        return users.map(u -> AdminUserResponse.from(u,
+            reportCounts.getOrDefault(u.getId(), 0L),
+            barterCounts.getOrDefault(u.getId(), 0L),
+            auctionCounts.getOrDefault(u.getId(), 0L)));
     }
 
     /** UC-19 alt 7-8: surface active related activity for admin's pre-delete warning. */
@@ -250,7 +257,9 @@ public class AdminService {
             }
         }
         return AdminUserResponse.from(u,
-            reportRepo.findByOwner_IdOrderByCreatedAtDesc(u.getId()).size());
+            reportRepo.findByOwner_IdOrderByCreatedAtDesc(u.getId()).size(),
+            barterRepo.findByOwner_IdOrderByCreatedAtDesc(u.getId()).size(),
+            auctionRepo.findByFinder_IdOrderByStartsAtDesc(u.getId()).size());
     }
 
     @Transactional
@@ -425,7 +434,7 @@ public class AdminService {
     }
 
     @Transactional(readOnly = true)
-    public AnalyticsResponse analytics(Instant from, Instant to) {
+    public AnalyticsResponse analytics(Instant from, Instant to, String location, AccountStatus userStatus) {
         long totalUsers = userRepo.count();
         long blocked = userRepo.findAll().stream()
             .filter(u -> u.getAccountStatus() == AccountStatus.BLOCKED).count();
@@ -437,9 +446,19 @@ public class AdminService {
             if (to != null && t.isAfter(to)) return false;
             return true;
         };
+        // UC-21 alt step 4: optional case-insensitive location contains-filter.
+        String locNeedle = (location == null || location.isBlank()) ? null : location.trim().toLowerCase();
+        java.util.function.Predicate<LostFoundReport> matchesLocation = r -> locNeedle == null
+            || (r.getLocation() != null && r.getLocation().toLowerCase().contains(locNeedle));
+        // UC-21 alt step 4: optional user-status filter — only count reports/etc owned by users in that status.
+        java.util.function.Predicate<LostFoundReport> matchesOwnerStatus = r -> userStatus == null
+            || (r.getOwner() != null && r.getOwner().getAccountStatus() == userStatus);
 
         List<LostFoundReport> reports = reportRepo.findAll().stream()
-            .filter(r -> inRange.test(r.getCreatedAt())).toList();
+            .filter(r -> inRange.test(r.getCreatedAt()))
+            .filter(matchesLocation)
+            .filter(matchesOwnerStatus)
+            .toList();
         Map<String, Long> reportsByStatus = reports.stream()
             .collect(Collectors.groupingBy(r -> r.getStatus().name(), Collectors.counting()));
         Map<String, Long> reportsByType = reports.stream()
@@ -459,6 +478,15 @@ public class AdminService {
                 Map.Entry::getValue,
                 (a, b) -> a,
                 java.util.LinkedHashMap::new
+            ));
+
+        // UC-21 stat #1: month-bucketed reports by type, ordered ascending.
+        java.time.format.DateTimeFormatter monthFmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM");
+        Map<String, Map<String, Long>> reportsOverTime = reports.stream()
+            .collect(Collectors.groupingBy(
+                r -> java.time.LocalDate.ofInstant(r.getCreatedAt(), java.time.ZoneId.systemDefault()).format(monthFmt),
+                java.util.TreeMap::new,
+                Collectors.groupingBy(r -> r.getType().name(), Collectors.counting())
             ));
 
         List<ClaimRequest> claims = claimRepo.findAll().stream()
@@ -485,6 +513,7 @@ public class AdminService {
         return new AnalyticsResponse(
             totalUsers, active, blocked,
             reports.size(), reportsByStatus, reportsByType, reportsByCategory, topLocations,
+            reportsOverTime,
             claims.size(), claimsByStatus,
             auctions.size(), auctionsByStatus, revenue,
             barters.size(), bartersByStatus

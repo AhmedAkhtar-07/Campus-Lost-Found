@@ -9,6 +9,9 @@ export default function AdminAnalytics() {
   const [range, setRange] = useState('all')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  // UC-21 alt step 4: optional filters across all charts.
+  const [locationFilter, setLocationFilter] = useState('')
+  const [userStatusFilter, setUserStatusFilter] = useState('')
 
   function computeRange(r) {
     const now = new Date()
@@ -52,6 +55,8 @@ export default function AdminAnalytics() {
       const params = {}
       if (f) params.from = f
       if (t) params.to = t
+      if (locationFilter.trim()) params.location = locationFilter.trim()
+      if (userStatusFilter) params.userStatus = userStatusFilter
       const d = await adminApi.analytics(params)
       setData(d)
       setErr(null)
@@ -60,7 +65,7 @@ export default function AdminAnalytics() {
     } finally { setLoading(false) }
   }
 
-  useEffect(() => { load() }, [range])
+  useEffect(() => { load() }, [range, userStatusFilter])
 
   function applyCustom(e) {
     e.preventDefault()
@@ -115,8 +120,11 @@ export default function AdminAnalytics() {
     add('Reports by category', data.reportsByCategory)
     add('Top locations', data.topLocations)
     add('Claims by status', data.claimsByStatus)
-    add('Auctions by status', data.auctionsByStatus)
-    add('Barters by status', data.bartersByStatus)
+    if (data.reportsOverTime) {
+      Object.entries(data.reportsOverTime).forEach(([month, byType]) => {
+        Object.entries(byType || {}).forEach(([t, v]) => rows.push([`Reports over time: ${month} ${t}`, v]))
+      })
+    }
     const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
     const blob = new Blob([csv], { type: 'text/csv' })
     const url = URL.createObjectURL(blob)
@@ -173,6 +181,32 @@ export default function AdminAnalytics() {
                 Export CSV
               </button>
             </div>
+            {/* UC-21 alt step 4: location + user-status filters apply to all charts. */}
+            <form onSubmit={(e) => { e.preventDefault(); load() }} className="cluster"
+              style={{ gap: 'var(--s-3)', alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 'var(--s-3)' }}>
+              <div className="field">
+                <label className="small muted">Filter by location</label>
+                <input className="input" type="search" placeholder="e.g. library, cs block"
+                  value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}
+                  style={{ minWidth: 200 }} />
+              </div>
+              <div className="field">
+                <label className="small muted">Filter by user status</label>
+                <select className="input" value={userStatusFilter}
+                  onChange={(e) => setUserStatusFilter(e.target.value)}>
+                  <option value="">All users</option>
+                  <option value="ACTIVE">Active users only</option>
+                  <option value="BLOCKED">Blocked users only</option>
+                </select>
+              </div>
+              <button className="btn btn--sm" type="submit" disabled={loading}>Apply filters</button>
+              {(locationFilter || userStatusFilter) && (
+                <button type="button" className="btn btn--ghost btn--sm"
+                  onClick={() => { setLocationFilter(''); setUserStatusFilter(''); }}>
+                  Clear
+                </button>
+              )}
+            </form>
           </section>
 
           {err && <p className="error">{err}</p>}
@@ -189,6 +223,11 @@ export default function AdminAnalytics() {
                 <StatCard label="Total auctions" value={data.totalAuctions} />
                 <StatCard label="Payment volume" value={`PKR ${Number(data.totalPaymentVolumePkr || 0).toLocaleString()}`} />
                 <StatCard label="Total barter listings" value={data.totalBarters} />
+              </section>
+
+              <section className="form-card">
+                <span className="eyebrow">Lost vs Found reports over time</span>
+                <TimeSeries series={data.reportsOverTime || {}} />
               </section>
 
               <section className="form-card">
@@ -246,6 +285,49 @@ function StatCard({ label, value }) {
     <div className="stat-card">
       <p className="stat-card__label">{label}</p>
       <p className="stat-card__value">{value}</p>
+    </div>
+  )
+}
+
+function TimeSeries({ series }) {
+  const months = Object.keys(series || {}).sort()
+  if (months.length === 0) {
+    return <p className="muted small" style={{ marginTop: 8 }}>No data in this range yet.</p>
+  }
+  // Find the largest single-bar value across all months for scaling.
+  let max = 0
+  for (const m of months) {
+    const lost = series[m]?.LOST || 0
+    const found = series[m]?.FOUND || 0
+    if (lost > max) max = lost
+    if (found > max) max = found
+  }
+  return (
+    <div className="stack-sm" style={{ marginTop: 12 }}>
+      <div className="cluster" style={{ gap: 16 }}>
+        <span className="small muted"><span className="bar-row__fill" style={{ display: 'inline-block', width: 12, height: 12, background: '#0a0a0a', verticalAlign: 'middle', marginRight: 6 }} />Lost</span>
+        <span className="small muted"><span className="bar-row__fill" style={{ display: 'inline-block', width: 12, height: 12, background: '#7d756a', verticalAlign: 'middle', marginRight: 6 }} />Found</span>
+      </div>
+      {months.map((m) => {
+        const lost = series[m]?.LOST || 0
+        const found = series[m]?.FOUND || 0
+        const lostPct = max > 0 ? Math.round((lost / max) * 100) : 0
+        const foundPct = max > 0 ? Math.round((found / max) * 100) : 0
+        return (
+          <div key={m} className="stack-sm" style={{ marginBottom: 8 }}>
+            <div className="cluster" style={{ justifyContent: 'space-between' }}>
+              <span className="small">{m}</span>
+              <span className="small muted">L: {lost} · F: {found}</span>
+            </div>
+            <div className="bar-row__track" style={{ background: '#efeae0', height: 8 }}>
+              <div style={{ width: `${lostPct}%`, height: '100%', background: '#0a0a0a' }} />
+            </div>
+            <div className="bar-row__track" style={{ background: '#efeae0', height: 8, marginTop: 2 }}>
+              <div style={{ width: `${foundPct}%`, height: '100%', background: '#7d756a' }} />
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }

@@ -13,12 +13,15 @@ public record AdminUserResponse(
     UserRole role,
     AccountStatus accountStatus,
     Instant joinDate,
-    long reportCount
+    long reportCount,
+    long barterCount,
+    long auctionCount
 ) {
-    public static AdminUserResponse from(User u, long reportCount) {
+    public static AdminUserResponse from(User u, long reportCount, long barterCount, long auctionCount) {
         return new AdminUserResponse(
             u.getId(), u.getName(), u.getEmail(), u.getRole(),
-            u.getAccountStatus(), u.getJoinDate(), reportCount
+            u.getAccountStatus(), u.getJoinDate(),
+            reportCount, barterCount, auctionCount
         );
     }
 }

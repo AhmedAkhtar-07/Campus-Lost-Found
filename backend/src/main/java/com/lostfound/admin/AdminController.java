@@ -92,9 +92,11 @@ public class AdminController {
     @GetMapping("/analytics")
     public ResponseEntity<AnalyticsResponse> analytics(
         @RequestParam(required = false) Instant from,
-        @RequestParam(required = false) Instant to
+        @RequestParam(required = false) Instant to,
+        @RequestParam(required = false) String location,
+        @RequestParam(required = false) AccountStatus userStatus
     ) {
-        return ResponseEntity.ok(service.analytics(from, to));
+        return ResponseEntity.ok(service.analytics(from, to, location, userStatus));
     }
 
     @GetMapping("/reports")

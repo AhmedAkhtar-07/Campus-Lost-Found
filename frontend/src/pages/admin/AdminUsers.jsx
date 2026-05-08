@@ -73,11 +73,13 @@ export default function AdminUsers() {
                     <th>Status</th>
                     <th>Joined</th>
                     <th>Reports</th>
+                    <th>Barters</th>
+                    <th>Auctions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.content.length === 0 && (
-                    <tr><td colSpan={6} className="muted">No users match.</td></tr>
+                    <tr><td colSpan={8} className="muted">No users match.</td></tr>
                   )}
                   {data.content.map((u) => (
                     <tr key={u.id}>
@@ -91,6 +93,8 @@ export default function AdminUsers() {
                       </td>
                       <td>{new Date(u.joinDate).toLocaleDateString()}</td>
                       <td>{u.reportCount}</td>
+                      <td>{u.barterCount}</td>
+                      <td>{u.auctionCount}</td>
                     </tr>
                   ))}
                 </tbody>
