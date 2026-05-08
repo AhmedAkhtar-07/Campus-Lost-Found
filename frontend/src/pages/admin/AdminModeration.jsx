@@ -7,12 +7,6 @@ const REPORT_STATUS = ['', 'ACTIVE', 'CLAIMED', 'IN_AUCTION', 'RETURNED', 'CANCE
 const BARTER_STATUS = ['', 'ACTIVE', 'AGREED', 'COMPLETED', 'CANCELLED']
 const AUCTION_STATUS = ['', 'LIVE', 'ENDED', 'PAID', 'COMPLETED', 'CANCELLED']
 
-const ACTIVE_STATES = {
-  reports: new Set(['ACTIVE', 'CLAIMED', 'IN_AUCTION']),
-  barters: new Set(['ACTIVE', 'AGREED']),
-  auctions: new Set(['LIVE', 'ENDED', 'PAID']),
-}
-
 export default function AdminModeration() {
   const [tab, setTab] = useState('reports')
   const [data, setData] = useState(null)
@@ -20,7 +14,6 @@ export default function AdminModeration() {
   const [err, setErr] = useState(null)
   const [filters, setFilters] = useState({ q: '', status: '', type: '' })
   const [page, setPage] = useState(0)
-  const [busyId, setBusyId] = useState(null)
 
   async function load() {
     setLoading(true)
@@ -49,30 +42,6 @@ export default function AdminModeration() {
     setData(null)
   }
 
-  async function remove(item) {
-    const label = tab === 'reports' ? 'report' : tab === 'barters' ? 'barter listing' : 'auction'
-    const title = tab === 'auctions' ? (item.reportTitle || `auction #${item.id}`) : item.title
-    if (ACTIVE_STATES[tab].has(item.status)) {
-      if (!window.confirm(
-        `This ${label} is still in an active state (${item.status}). Active transactions exist.\n\nProceed with deletion anyway?`
-      )) return
-    }
-    const reason = window.prompt(
-      `Reason for removing "${title}"?\nThe owner will be notified with this reason.`
-    )
-    if (reason === null) return
-    setBusyId(item.id)
-    try {
-      const r = reason.trim() || 'Violation of community guidelines.'
-      if (tab === 'reports') await adminApi.deleteReport(item.id, r)
-      else if (tab === 'barters') await adminApi.deleteBarter(item.id, r)
-      else await adminApi.deleteAuction(item.id, r)
-      await load()
-    } catch (e) {
-      alert(e.response?.data?.message || 'Delete failed.')
-    } finally { setBusyId(null) }
-  }
-
   function submitSearch(e) {
     e.preventDefault()
     setPage(0)
@@ -92,6 +61,9 @@ export default function AdminModeration() {
             <span className="eyebrow">Admin</span>
             <h1 className="display">Content <span className="italic-fancy">moderation</span></h1>
             <p className="muted">All content across every status. Sorted by most recent.</p>
+            <p className="small muted" style={{ marginTop: 4 }}>
+              Click any row to open the full item — moderation actions (delete, view creator, return to list) live there.
+            </p>
           </div>
 
           <div className="stack-sm">
@@ -138,18 +110,18 @@ export default function AdminModeration() {
               <table className="admin-table">
                 <thead>
                   {tab === 'reports' && (
-                    <tr><th>Title</th><th>Type</th><th>Category</th><th>Status</th><th>Owner</th><th>Posted</th><th></th></tr>
+                    <tr><th>Title</th><th>Type</th><th>Category</th><th>Status</th><th>Owner</th><th>Posted</th></tr>
                   )}
                   {tab === 'barters' && (
-                    <tr><th>Title</th><th>Category</th><th>Wants</th><th>Status</th><th>Owner</th><th>Posted</th><th></th></tr>
+                    <tr><th>Title</th><th>Category</th><th>Wants</th><th>Status</th><th>Owner</th><th>Posted</th></tr>
                   )}
                   {tab === 'auctions' && (
-                    <tr><th>Report</th><th>Finder</th><th>Starting</th><th>Current</th><th>Status</th><th>Ends</th><th></th></tr>
+                    <tr><th>Report</th><th>Finder</th><th>Starting</th><th>Current</th><th>Status</th><th>Ends</th></tr>
                   )}
                 </thead>
                 <tbody>
                   {items.length === 0 && (
-                    <tr><td colSpan={7} className="muted">Nothing matches.</td></tr>
+                    <tr><td colSpan={6} className="muted">Nothing matches.</td></tr>
                   )}
                   {tab === 'reports' && items.map((r) => (
                     <tr key={r.id}>
@@ -159,8 +131,6 @@ export default function AdminModeration() {
                       <td><span className="tag">{r.status}</span></td>
                       <td>{r.ownerName}</td>
                       <td>{new Date(r.createdAt).toLocaleDateString()}</td>
-                      <td><button className="btn btn--ghost btn--sm" disabled={busyId === r.id}
-                        onClick={() => remove(r)}>Delete</button></td>
                     </tr>
                   ))}
                   {tab === 'barters' && items.map((b) => (
@@ -171,8 +141,6 @@ export default function AdminModeration() {
                       <td><span className="tag">{b.status}</span></td>
                       <td>{b.ownerName}</td>
                       <td>{new Date(b.createdAt).toLocaleDateString()}</td>
-                      <td><button className="btn btn--ghost btn--sm" disabled={busyId === b.id}
-                        onClick={() => remove(b)}>Delete</button></td>
                     </tr>
                   ))}
                   {tab === 'auctions' && items.map((a) => (
@@ -183,8 +151,6 @@ export default function AdminModeration() {
                       <td>PKR {a.currentBid ?? '—'}</td>
                       <td><span className="tag">{a.status}</span></td>
                       <td>{a.endsAt ? new Date(a.endsAt).toLocaleDateString() : '—'}</td>
-                      <td><button className="btn btn--ghost btn--sm" disabled={busyId === a.id}
-                        onClick={() => remove(a)}>Delete</button></td>
                     </tr>
                   ))}
                 </tbody>

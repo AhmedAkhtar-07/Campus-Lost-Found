@@ -260,12 +260,24 @@ public class AuctionService {
         a.setCurrentBid(amount);
         a.setCurrentBidder(bidder);
 
-        if (prev != null && !prev.getId().equals(bidder.getId())) {
+        // UC-16 step 10: notify *previous bidders* (plural) — every distinct prior bidder
+        // on this auction except the new bidder, so anyone who has ever participated learns
+        // there's a new high. Includes the immediate previous high bidder.
+        java.util.Set<Long> notifiedBidders = new java.util.HashSet<>();
+        for (Bid past : bidRepo.findByAuction_IdOrderByPlacedAtDesc(a.getId())) {
+            User pb = past.getBidder();
+            if (pb.getId().equals(bidder.getId())) continue;
+            if (!notifiedBidders.add(pb.getId())) continue;
+            boolean wasImmediatePrev = prev != null && pb.getId().equals(prev.getId());
             notifications.notify(
-                prev,
+                pb,
                 NotificationType.AUCTION_OUTBID,
-                "Outbid on \"" + a.getFoundReport().getTitle() + "\" — new high PKR " + amount,
-                "Was PKR " + prevAmt + ". Bid again if you still want it.",
+                wasImmediatePrev
+                    ? "Outbid on \"" + a.getFoundReport().getTitle() + "\" — new high PKR " + amount
+                    : "New high bid on \"" + a.getFoundReport().getTitle() + "\" — PKR " + amount,
+                wasImmediatePrev
+                    ? "Was PKR " + prevAmt + ". Bid again if you still want it."
+                    : "An auction you bid on has a new highest bid. Bid again if you still want it.",
                 "/auctions/" + a.getId()
             );
         }

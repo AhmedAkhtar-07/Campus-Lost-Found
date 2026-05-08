@@ -36,7 +36,9 @@ const LABEL = {
   COMPLETED: 'Completed',
   LIVE: 'Live',
   ENDED: 'Auction ended',
-  PAID: 'Completed',
+  // PAID = winner paid but the two-sided handover isn't both-confirmed yet.
+  // Don't call this "Completed" — that's reserved for after both sides confirm.
+  PAID: 'Awaiting handover',
 }
 
 export default function StatusBadge({ value, label }) {

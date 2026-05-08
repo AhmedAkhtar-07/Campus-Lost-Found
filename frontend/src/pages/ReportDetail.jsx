@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import StatusBadge from '../components/StatusBadge'
 import PhotoGallery from '../components/PhotoGallery'
+import AdminModerationPanel from '../components/AdminModerationPanel'
 import { useAuth } from '../context/AuthContext'
 import { reportsApi, prettyEnum } from '../api/reports'
 import { claimsApi, REJECT_REASONS } from '../api/claims'
@@ -156,6 +157,9 @@ export default function ReportDetail() {
           </div>
 
           {error && <div className="alert">{error}</div>}
+
+          <AdminModerationPanel kind="report" id={r.id}
+            ownerName={r.ownerName} ownerEmail={data.contactEmail} />
 
           {statusBannerFor(r, data) && (
             <div className="alert alert--outline" role="status">

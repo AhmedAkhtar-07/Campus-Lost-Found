@@ -5,6 +5,7 @@ import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-
 import TopNav from '../components/TopNav'
 import StatusBadge from '../components/StatusBadge'
 import PhotoGallery from '../components/PhotoGallery'
+import AdminModerationPanel from '../components/AdminModerationPanel'
 import { useAuth } from '../context/AuthContext'
 import { auctionsApi, stripeConfigApi } from '../api/auctions'
 
@@ -45,6 +46,7 @@ export default function AuctionDetail() {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [bidAmount, setBidAmount] = useState('')
+  const [bidError, setBidError] = useState(null)
   const [paying, setPaying] = useState(false)
   const [paymentIntent, setPaymentIntent] = useState(null)
   const paymentSectionRef = useRef(null)
@@ -85,14 +87,34 @@ export default function AuctionDetail() {
 
   async function placeBid(e) {
     e.preventDefault()
-    if (!bidAmount.trim()) return
+    setBidError(null)
+    const amt = parseFloat(bidAmount)
+    if (!bidAmount.trim() || Number.isNaN(amt)) {
+      setBidError('Enter a number.')
+      return
+    }
+    // Frontend pre-check matches backend rule: first bid must be exactly start OR ≥ start+inc.
+    const start = Number(data.startingPrice)
+    const inc = Number(data.minimumBidIncrement || 1)
+    if (data.currentBid == null) {
+      if (amt !== start && amt < start + inc) {
+        setBidError(`First bid must be exactly PKR ${start} (the starting price) or at least PKR ${start + inc} (start + minimum increment).`)
+        return
+      }
+    } else {
+      const minNext = Number(data.currentBid) + inc
+      if (amt < minNext) {
+        setBidError(`Your bid must be at least PKR ${minNext} (current PKR ${data.currentBid} + increment PKR ${inc}).`)
+        return
+      }
+    }
     setBusy(true)
     try {
-      await auctionsApi.bid(id, parseFloat(bidAmount))
+      await auctionsApi.bid(id, amt)
       setBidAmount('')
       await load()
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not place bid.')
+      setBidError(err.response?.data?.message || 'Could not place bid.')
     } finally { setBusy(false) }
   }
 
@@ -145,6 +167,9 @@ export default function AuctionDetail() {
       <main className="container">
         <div className="stack-lg">
           <Link to="/auctions" className="back-link">← Back to auctions</Link>
+
+          <AdminModerationPanel kind="auction" id={a.id}
+            ownerName={a.finderName} ownerEmail={null} />
 
           {a.status === 'ENDED' && a.isWinner && a.paymentDeadline && (() => {
             const t = timeUntil(a.paymentDeadline)
@@ -226,13 +251,19 @@ export default function AuctionDetail() {
               <form onSubmit={placeBid} className="stack" style={{ marginTop: 12 }}>
                 <div className="field">
                   <label htmlFor="bid">
-                    Your bid (PKR) — minimum PKR {minBid}
+                    {a.currentBid == null
+                      ? `Your bid (PKR) — exactly PKR ${a.startingPrice} or at least PKR ${Number(a.startingPrice) + Number(a.minimumBidIncrement || 1)}`
+                      : `Your bid (PKR) — minimum PKR ${minBid}`}
                   </label>
-                  <input id="bid" type="number" min={minBid} step="1"
+                  <input id="bid" type="number" min={a.startingPrice} step="1"
                     className="input" required
-                    value={bidAmount} onChange={(e) => setBidAmount(e.target.value)}
+                    value={bidAmount}
+                    onChange={(e) => { setBidAmount(e.target.value); setBidError(null) }}
                     placeholder={String(minBid)} />
                 </div>
+                {bidError && (
+                  <div className="alert" role="alert">{bidError}</div>
+                )}
                 <button type="submit" className="btn btn--pill btn--sm" disabled={busy}>
                   {busy ? 'Placing…' : `Bid PKR ${bidAmount || minBid}`}
                 </button>

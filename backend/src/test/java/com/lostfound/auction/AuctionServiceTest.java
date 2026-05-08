@@ -171,8 +171,15 @@ class AuctionServiceTest {
         Auction a = liveAuction(50L);
         a.setCurrentBid(new BigDecimal("200"));
         a.setCurrentBidder(bidder1);
+        // bidder1's prior bid lives in the bid history — the notification loop
+        // walks that history to notify all distinct previous bidders.
+        Bid prior = new Bid();
+        setField(prior, "id", 1L);
+        prior.setAuction(a);
+        prior.setBidder(bidder1);
+        prior.setAmount(new BigDecimal("200"));
         when(auctionRepo.findById(50L)).thenReturn(Optional.of(a));
-        when(bidRepo.findByAuction_IdOrderByPlacedAtDesc(50L)).thenReturn(List.of());
+        when(bidRepo.findByAuction_IdOrderByPlacedAtDesc(50L)).thenReturn(List.of(prior));
         when(paymentRepo.findByAuction_Id(50L)).thenReturn(Optional.empty());
 
         service.placeBid(50L, new PlaceBidRequest(new BigDecimal("250")), bidder2);

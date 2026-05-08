@@ -4,6 +4,7 @@ import TopNav from '../components/TopNav'
 import StatusBadge from '../components/StatusBadge'
 import PhotoGallery from '../components/PhotoGallery'
 import PhotoPicker from '../components/PhotoPicker'
+import AdminModerationPanel from '../components/AdminModerationPanel'
 import { useAuth } from '../context/AuthContext'
 import { barterApi, BARTER_REJECT_REASONS } from '../api/barter'
 import { ITEM_CATEGORIES, prettyEnum } from '../api/reports'
@@ -111,6 +112,9 @@ export default function BarterDetail() {
           </div>
 
           {error && <div className="alert">{error}</div>}
+
+          <AdminModerationPanel kind="barter" id={l.id}
+            ownerName={l.ownerName} ownerEmail={l.contactEmail} />
 
           {listingBanner(l) && (
             <div className="alert alert--outline" role="status">{listingBanner(l)}</div>
