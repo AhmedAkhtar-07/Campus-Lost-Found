@@ -114,7 +114,14 @@ export default function BarterDetail() {
           {error && <div className="alert">{error}</div>}
 
           <AdminModerationPanel kind="barter" id={l.id}
-            ownerName={l.ownerName} ownerEmail={l.contactEmail} />
+            ownerId={l.ownerId}
+            ownerName={l.ownerName} ownerEmail={l.contactEmail}
+            status={l.status}
+            activeRecordsLabel={
+              data.incomingOffers?.filter((o) => o.status === 'PENDING' || o.status === 'ACCEPTED').length > 0
+                ? `${data.incomingOffers.filter((o) => o.status === 'PENDING' || o.status === 'ACCEPTED').length} pending/accepted offer(s)`
+                : (l.status === 'AGREED' ? 'Trade agreed — handover in progress' : null)
+            } />
 
           {listingBanner(l) && (
             <div className="alert alert--outline" role="status">{listingBanner(l)}</div>

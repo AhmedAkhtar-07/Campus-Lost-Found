@@ -159,7 +159,14 @@ export default function ReportDetail() {
           {error && <div className="alert">{error}</div>}
 
           <AdminModerationPanel kind="report" id={r.id}
-            ownerName={r.ownerName} ownerEmail={data.contactEmail} />
+            ownerId={r.ownerId}
+            ownerName={r.ownerName} ownerEmail={data.contactEmail}
+            status={r.status}
+            activeRecordsLabel={
+              data.incomingClaims?.filter((c) => c.status === 'PENDING' || c.status === 'ACCEPTED').length > 0
+                ? `${data.incomingClaims.filter((c) => c.status === 'PENDING' || c.status === 'ACCEPTED').length} pending/accepted claim(s)`
+                : (r.status === 'IN_AUCTION' ? 'Linked to a live auction' : null)
+            } />
 
           {statusBannerFor(r, data) && (
             <div className="alert alert--outline" role="status">
@@ -701,6 +708,13 @@ function StartAuctionSection({ reportId, onStarted }) {
             <option value="5">5 days</option>
             <option value="7">7 days</option>
           </select>
+        </div>
+        <div className="field">
+          <label htmlFor="paymentMethod">Payment method supported</label>
+          <select id="paymentMethod" className="input" required disabled value="STRIPE" onChange={() => {}}>
+            <option value="STRIPE">Stripe</option>
+          </select>
+          <span className="small muted">Card payments via Stripe. JazzCash support is planned.</span>
         </div>
         {err && <div className="alert">{err}</div>}
         <div style={{ display: 'flex', gap: 'var(--s-3)' }}>

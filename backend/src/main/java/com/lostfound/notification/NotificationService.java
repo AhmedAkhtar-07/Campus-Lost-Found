@@ -47,6 +47,12 @@ public class NotificationService {
         return repo.countByRecipient_IdAndReadFalse(user.getId());
     }
 
+    /** Used by admin user-detail to surface "flags" against a user (admin actions sent to them). */
+    @Transactional(readOnly = true)
+    public long countByType(Long recipientId, NotificationType type) {
+        return repo.countByRecipient_IdAndType(recipientId, type);
+    }
+
     @Transactional
     public void markRead(Long id, User user) {
         Notification n = repo.findById(id)

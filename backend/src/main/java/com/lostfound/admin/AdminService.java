@@ -1,5 +1,6 @@
 package com.lostfound.admin;
 
+import com.lostfound.admin.dto.AdminUserDetail;
 import com.lostfound.admin.dto.AdminUserResponse;
 import com.lostfound.admin.dto.AnalyticsResponse;
 import com.lostfound.auction.Auction;
@@ -63,6 +64,7 @@ public class AdminService {
     private final BidRepository bidRepo;
     private final NotificationService notifications;
     private final StorageService storage;
+    private final ModerationLogService moderationLog;
 
     public AdminService(
         UserRepository userRepo,
@@ -74,7 +76,8 @@ public class AdminService {
         BarterOfferRepository offerRepo,
         BidRepository bidRepo,
         NotificationService notifications,
-        StorageService storage
+        StorageService storage,
+        ModerationLogService moderationLog
     ) {
         this.userRepo = userRepo;
         this.reportRepo = reportRepo;
@@ -86,6 +89,7 @@ public class AdminService {
         this.bidRepo = bidRepo;
         this.notifications = notifications;
         this.storage = storage;
+        this.moderationLog = moderationLog;
     }
 
     @Transactional(readOnly = true)
@@ -114,6 +118,108 @@ public class AdminService {
         return users.map(u -> AdminUserResponse.from(u, reportCounts.getOrDefault(u.getId(), 0L)));
     }
 
+    /** UC-19 alt 7-8: surface active related activity for admin's pre-delete warning. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> contentActivity(String kind, Long id) {
+        Map<String, Object> out = new HashMap<>();
+        switch (kind) {
+            case "reports" -> {
+                LostFoundReport r = reportRepo.findById(id)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Report not found."));
+                long pendingClaims = claimRepo.findByFoundReport_IdAndStatus(id, com.lostfound.claim.ClaimStatus.PENDING).size();
+                long acceptedClaims = claimRepo.findByFoundReport_IdAndStatus(id, com.lostfound.claim.ClaimStatus.ACCEPTED).size();
+                boolean inAuction = auctionRepo.findByFoundReport_Id(id)
+                    .map(a -> a.getStatus() == AuctionStatus.LIVE || a.getStatus() == AuctionStatus.ENDED || a.getStatus() == AuctionStatus.PAID)
+                    .orElse(false);
+                out.put("status", r.getStatus().name());
+                out.put("pendingClaims", pendingClaims);
+                out.put("acceptedClaims", acceptedClaims);
+                out.put("inAuction", inAuction);
+                StringBuilder summary = new StringBuilder();
+                if (pendingClaims > 0) summary.append(pendingClaims).append(" pending claim").append(pendingClaims > 1 ? "s" : "");
+                if (acceptedClaims > 0) {
+                    if (summary.length() > 0) summary.append(", ");
+                    summary.append(acceptedClaims).append(" accepted claim").append(acceptedClaims > 1 ? "s" : "");
+                }
+                if (inAuction) {
+                    if (summary.length() > 0) summary.append(", ");
+                    summary.append("linked to a live auction");
+                }
+                out.put("summary", summary.toString());
+            }
+            case "barters" -> {
+                BarterListing l = barterRepo.findById(id)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Barter listing not found."));
+                long pendingOffers = offerRepo.findByListing_IdAndStatus(id, com.lostfound.barter.BarterOfferStatus.PENDING).size();
+                long acceptedOffers = offerRepo.findByListing_IdAndStatus(id, com.lostfound.barter.BarterOfferStatus.ACCEPTED).size();
+                out.put("status", l.getStatus().name());
+                out.put("pendingOffers", pendingOffers);
+                out.put("acceptedOffers", acceptedOffers);
+                StringBuilder summary = new StringBuilder();
+                if (pendingOffers > 0) summary.append(pendingOffers).append(" pending offer").append(pendingOffers > 1 ? "s" : "");
+                if (acceptedOffers > 0) {
+                    if (summary.length() > 0) summary.append(", ");
+                    summary.append(acceptedOffers).append(" accepted offer").append(acceptedOffers > 1 ? "s" : "");
+                }
+                out.put("summary", summary.toString());
+            }
+            case "auctions" -> {
+                Auction a = auctionRepo.findById(id)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Auction not found."));
+                long bidCount = bidRepo.findByAuction_IdOrderByPlacedAtDesc(id).size();
+                boolean paid = paymentRepo.findByAuction_Id(id)
+                    .map(p -> p.getStatus() == com.lostfound.auction.PaymentStatus.COMPLETED).orElse(false);
+                out.put("status", a.getStatus().name());
+                out.put("bidCount", bidCount);
+                out.put("paid", paid);
+                StringBuilder summary = new StringBuilder();
+                if (bidCount > 0) summary.append(bidCount).append(" bid").append(bidCount > 1 ? "s" : "");
+                if (paid) {
+                    if (summary.length() > 0) summary.append(", ");
+                    summary.append("payment completed");
+                } else if (a.getStatus() == AuctionStatus.LIVE) {
+                    if (summary.length() == 0) summary.append("auction is live");
+                }
+                out.put("summary", summary.toString());
+            }
+            default -> throw new ApiException(HttpStatus.BAD_REQUEST, "Unknown kind: " + kind);
+        }
+        return out;
+    }
+
+    /** UC-20 alt step 6: most recent BLOCK_USER log entry for a given user. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> latestBlockInfo(Long userId) {
+        ModerationLog entry = moderationLog.latestFor(ModerationActionKind.BLOCK_USER, userId);
+        if (entry == null) return Map.of();
+        Map<String, Object> out = new HashMap<>();
+        out.put("adminName", entry.getAdminName());
+        out.put("adminId", entry.getAdminId());
+        out.put("blockedAt", entry.getCreatedAt());
+        out.put("reason", entry.getReason() == null ? "" : entry.getReason());
+        return out;
+    }
+
+    @Transactional(readOnly = true)
+    public AdminUserDetail userDetail(Long id) {
+        User u = userRepo.findById(id)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found."));
+        long reports = reportRepo.findByOwner_IdOrderByCreatedAtDesc(u.getId()).size();
+        long barters = barterRepo.findByOwner_IdOrderByCreatedAtDesc(u.getId()).size();
+        long auctions = auctionRepo.findByFinder_IdOrderByStartsAtDesc(u.getId()).size();
+        long bids = bidRepo.findByBidder_IdOrderByPlacedAtDesc(u.getId()).size();
+        long claims = claimRepo.findByClaimant_IdOrderByCreatedAtDesc(u.getId()).size();
+        long flags = notifications.countByType(u.getId(),
+                com.lostfound.notification.NotificationType.ADMIN_CONTENT_REMOVED)
+            + notifications.countByType(u.getId(),
+                com.lostfound.notification.NotificationType.ADMIN_ACCOUNT_BLOCKED);
+        return new AdminUserDetail(
+            u.getId(), u.getName(), u.getEmail(), u.getRole(),
+            u.getAccountStatus(), u.getJoinDate(),
+            reports, barters, auctions, bids, claims, flags
+        );
+    }
+
     @Transactional
     public AdminUserResponse setAccountStatus(Long userId, AccountStatus newStatus, String reason, User admin) {
         User u = userRepo.findById(userId)
@@ -124,29 +230,67 @@ public class AdminService {
         if (u.getId().equals(admin.getId())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Cannot change your own status.");
         }
+        AccountStatus previous = u.getAccountStatus();
         u.setAccountStatus(newStatus);
         if (newStatus == AccountStatus.BLOCKED) {
             String msg = (reason == null || reason.isBlank()) ? "No reason provided." : reason.trim();
+            // UC-20 step 12: spec wording — "Your account has been blocked. Contact support to appeal."
             notifications.notify(u, NotificationType.ADMIN_ACCOUNT_BLOCKED,
                 "Your account has been blocked",
-                "An admin has blocked your account. Reason: " + msg, "/");
+                "Your account has been blocked. Contact support to appeal. Reason: " + msg, "/");
+            moderationLog.log(ModerationActionKind.BLOCK_USER, u.getId(),
+                "User " + u.getName() + " (" + u.getEmail() + ")", admin, msg);
         } else {
             notifications.notify(u, NotificationType.ADMIN_ACCOUNT_UNBLOCKED,
                 "Your account has been restored",
-                "An admin has unblocked your account. You can sign in and post again.", "/");
+                "Your account has been reactivated. You can sign in and post again.", "/");
+            if (previous == AccountStatus.BLOCKED) {
+                moderationLog.log(ModerationActionKind.UNBLOCK_USER, u.getId(),
+                    "User " + u.getName() + " (" + u.getEmail() + ")", admin, null);
+            }
         }
         return AdminUserResponse.from(u,
             reportRepo.findByOwner_IdOrderByCreatedAtDesc(u.getId()).size());
     }
 
     @Transactional
-    public void deleteReport(Long id, String reason) {
+    public void deleteReport(Long id, String reason, User admin) {
         LostFoundReport r = reportRepo.findById(id)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Report not found."));
         User owner = r.getOwner();
         String title = r.getTitle();
-        // Cancel any auction on this report first to clear the FK.
+        // UC-19 post-cond: notify non-rejected claimants before their claims get cascaded out.
+        java.util.Set<Long> notifiedClaimants = new java.util.HashSet<>();
+        for (com.lostfound.claim.ClaimRequest c : claimRepo.findByFoundReport_IdAndStatus(id, com.lostfound.claim.ClaimStatus.PENDING)) {
+            if (notifiedClaimants.add(c.getClaimant().getId())) {
+                notifications.notify(c.getClaimant(), NotificationType.ADMIN_CONTENT_REMOVED,
+                    "Report removed: \"" + title + "\"",
+                    "An admin removed the report you submitted a claim on. Reason: "
+                        + (reason == null || reason.isBlank() ? "No reason provided." : reason.trim()),
+                    "/me/claims");
+            }
+        }
+        for (com.lostfound.claim.ClaimRequest c : claimRepo.findByFoundReport_IdAndStatus(id, com.lostfound.claim.ClaimStatus.ACCEPTED)) {
+            if (notifiedClaimants.add(c.getClaimant().getId())) {
+                notifications.notify(c.getClaimant(), NotificationType.ADMIN_CONTENT_REMOVED,
+                    "Report removed: \"" + title + "\"",
+                    "An admin removed the report your accepted claim was on. Reason: "
+                        + (reason == null || reason.isBlank() ? "No reason provided." : reason.trim()),
+                    "/me/claims");
+            }
+        }
+        // Cancel any auction on this report first to clear the FK — also notify bidders.
         auctionRepo.findByFoundReport_Id(id).ifPresent(a -> {
+            java.util.Set<Long> notifiedBidders = new java.util.HashSet<>();
+            for (Bid bid : bidRepo.findByAuction_IdOrderByPlacedAtDesc(a.getId())) {
+                if (notifiedBidders.add(bid.getBidder().getId())) {
+                    notifications.notify(bid.getBidder(), NotificationType.ADMIN_CONTENT_REMOVED,
+                        "Auction removed: \"" + title + "\"",
+                        "An admin removed an auction you bid on. Reason: "
+                            + (reason == null || reason.isBlank() ? "No reason provided." : reason.trim()),
+                        "/me/auctions");
+                }
+            }
             bidRepo.findByAuction_IdOrderByPlacedAtDesc(a.getId()).forEach(bidRepo::delete);
             paymentRepo.findByAuction_Id(a.getId()).ifPresent(paymentRepo::delete);
             auctionRepo.delete(a);
@@ -155,10 +299,12 @@ public class AdminService {
         for (String fn : r.getPhotos()) storage.deleteReportPhoto(id, fn);
         reportRepo.delete(r);
         notifyContentRemoved(owner, "report", title, reason);
+        moderationLog.log(ModerationActionKind.DELETE_REPORT, id,
+            "Report '" + title + "'", admin, reason);
     }
 
     @Transactional
-    public void deleteBarter(Long id, String reason) {
+    public void deleteBarter(Long id, String reason, User admin) {
         BarterListing l = barterRepo.findById(id)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Barter listing not found."));
         User owner = l.getOwner();
@@ -185,10 +331,12 @@ public class AdminService {
         for (String fn : l.getPhotos()) storage.deleteBarterListingPhoto(l.getId(), fn);
         barterRepo.delete(l);
         notifyContentRemoved(owner, "barter listing", title, reason);
+        moderationLog.log(ModerationActionKind.DELETE_BARTER, id,
+            "Barter listing '" + title + "'", admin, reason);
     }
 
     @Transactional
-    public void deleteAuction(Long id, String reason) {
+    public void deleteAuction(Long id, String reason, User admin) {
         Auction a = auctionRepo.findById(id)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Auction not found."));
         User owner = a.getFinder();
@@ -211,6 +359,8 @@ public class AdminService {
         a.getFoundReport().setStatus(ReportStatus.ACTIVE);
         auctionRepo.delete(a);
         notifyContentRemoved(owner, "auction", title, reason);
+        moderationLog.log(ModerationActionKind.DELETE_AUCTION, id,
+            "Auction '" + title + "'", admin, reason);
     }
 
     private void notifyContentRemoved(User owner, String kind, String title, String reason) {

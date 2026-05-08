@@ -64,6 +64,27 @@ export default function AdminAnalytics() {
 
   function applyCustom(e) {
     e.preventDefault()
+    // Validate custom dates before calling the API; otherwise an invalid date
+    // (e.g. 99-99-9999) silently produces a null range and the user sees no feedback.
+    const f = parseDDMMYYYY(from)
+    const t = parseDDMMYYYY(to)
+    if (from && !f) {
+      setErr(`"From" date is invalid. Use DD-MM-YYYY (e.g. 01-05-2026).`)
+      return
+    }
+    if (to && !t) {
+      setErr(`"To" date is invalid. Use DD-MM-YYYY (e.g. 01-05-2026).`)
+      return
+    }
+    if (f && t && t.getTime() < f.getTime()) {
+      setErr(`"To" date can't be before "From" date.`)
+      return
+    }
+    if (!from && !to) {
+      setErr('Enter at least one date, or pick a preset range above.')
+      return
+    }
+    setErr(null)
     load()
   }
 
@@ -195,15 +216,6 @@ export default function AdminAnalytics() {
                 <Breakdown map={data.claimsByStatus} total={data.totalClaims} />
               </section>
 
-              <section className="form-card">
-                <span className="eyebrow">Auctions by status</span>
-                <Breakdown map={data.auctionsByStatus} total={data.totalAuctions} />
-              </section>
-
-              <section className="form-card">
-                <span className="eyebrow">Barter listings by status</span>
-                <Breakdown map={data.bartersByStatus} total={data.totalBarters} />
-              </section>
             </>
           )}
         </div>

@@ -4,6 +4,10 @@ export const adminApi = {
   // Users
   listUsers: (params = {}) =>
     client.get('/admin/users', { params }).then((r) => r.data),
+  userDetail: (id) =>
+    client.get(`/admin/users/${id}`).then((r) => r.data),
+  blockInfo: (id) =>
+    client.get(`/admin/users/${id}/block-info`).then((r) => r.data),
   block: (id, reason) =>
     client.post(`/admin/users/${id}/block`, { reason }).then((r) => r.data),
   unblock: (id) =>
@@ -14,6 +18,8 @@ export const adminApi = {
     client.get('/admin/analytics', { params }).then((r) => r.data),
 
   // Moderation — reports / barters / auctions
+  contentActivity: (kind, id) =>
+    client.get(`/admin/${kind}/${id}/activity`).then((r) => r.data),
   listReports: (params = {}) =>
     client.get('/admin/reports', { params }).then((r) => r.data),
   deleteReport: (id, reason) =>

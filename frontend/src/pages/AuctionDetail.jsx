@@ -169,7 +169,14 @@ export default function AuctionDetail() {
           <Link to="/auctions" className="back-link">← Back to auctions</Link>
 
           <AdminModerationPanel kind="auction" id={a.id}
-            ownerName={a.finderName} ownerEmail={null} />
+            ownerId={a.finderId}
+            ownerName={a.finderName} ownerEmail={null}
+            status={a.status}
+            activeRecordsLabel={
+              a.bids?.length > 0
+                ? `${a.bids.length} bid(s) placed`
+                : (a.status === 'LIVE' ? 'Auction is live' : null)
+            } />
 
           {a.status === 'ENDED' && a.isWinner && a.paymentDeadline && (() => {
             const t = timeUntil(a.paymentDeadline)

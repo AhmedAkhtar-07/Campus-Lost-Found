@@ -26,6 +26,7 @@ import Activity from './pages/Activity'
 import Profile from './pages/Profile'
 import AdminModeration from './pages/admin/AdminModeration'
 import AdminUsers from './pages/admin/AdminUsers'
+import AdminUserDetail from './pages/admin/AdminUserDetail'
 import AdminAnalytics from './pages/admin/AdminAnalytics'
 
 export default function App() {
@@ -64,6 +65,7 @@ export default function App() {
             {/* Admin-only routes */}
             <Route path="/admin/moderation" element={<RequireAuth role="ADMIN"><AdminModeration /></RequireAuth>} />
             <Route path="/admin/users" element={<RequireAuth role="ADMIN"><AdminUsers /></RequireAuth>} />
+            <Route path="/admin/users/:id" element={<RequireAuth role="ADMIN"><AdminUserDetail /></RequireAuth>} />
             <Route path="/admin/analytics" element={<RequireAuth role="ADMIN"><AdminAnalytics /></RequireAuth>} />
 
             <Route path="*" element={<Navigate to="/" replace />} />

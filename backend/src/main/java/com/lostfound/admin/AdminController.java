@@ -1,5 +1,6 @@
 package com.lostfound.admin;
 
+import com.lostfound.admin.dto.AdminUserDetail;
 import com.lostfound.admin.dto.AdminUserResponse;
 import com.lostfound.admin.dto.AnalyticsResponse;
 import com.lostfound.auction.Auction;
@@ -56,6 +57,20 @@ public class AdminController {
             p.getTotalElements(), p.getTotalPages()));
     }
 
+    // UC-20 step 5-6: open a specific user profile.
+    @GetMapping("/users/{id}")
+    public ResponseEntity<AdminUserDetail> userDetail(@PathVariable Long id) {
+        return ResponseEntity.ok(service.userDetail(id));
+    }
+
+    // UC-19 step 6 / alt 7-8: surface active related activity to the admin moderation panel.
+    @GetMapping("/{kind}/{id}/activity")
+    public ResponseEntity<Map<String, Object>> contentActivity(
+        @PathVariable String kind, @PathVariable Long id
+    ) {
+        return ResponseEntity.ok(service.contentActivity(kind, id));
+    }
+
     @PostMapping("/users/{id}/block")
     public ResponseEntity<AdminUserResponse> block(
         @PathVariable Long id,
@@ -97,9 +112,10 @@ public class AdminController {
     @DeleteMapping("/reports/{id}")
     public ResponseEntity<Void> deleteReport(
         @PathVariable Long id,
-        @RequestBody(required = false) ReasonRequest body
+        @RequestBody(required = false) ReasonRequest body,
+        @AuthenticationPrincipal AppUserDetails principal
     ) {
-        service.deleteReport(id, body == null ? null : body.reason());
+        service.deleteReport(id, body == null ? null : body.reason(), principal.getUser());
         return ResponseEntity.noContent().build();
     }
 
@@ -121,9 +137,10 @@ public class AdminController {
     @DeleteMapping("/barters/{id}")
     public ResponseEntity<Void> deleteBarter(
         @PathVariable Long id,
-        @RequestBody(required = false) ReasonRequest body
+        @RequestBody(required = false) ReasonRequest body,
+        @AuthenticationPrincipal AppUserDetails principal
     ) {
-        service.deleteBarter(id, body == null ? null : body.reason());
+        service.deleteBarter(id, body == null ? null : body.reason(), principal.getUser());
         return ResponseEntity.noContent().build();
     }
 
@@ -143,10 +160,17 @@ public class AdminController {
     @DeleteMapping("/auctions/{id}")
     public ResponseEntity<Void> deleteAuction(
         @PathVariable Long id,
-        @RequestBody(required = false) ReasonRequest body
+        @RequestBody(required = false) ReasonRequest body,
+        @AuthenticationPrincipal AppUserDetails principal
     ) {
-        service.deleteAuction(id, body == null ? null : body.reason());
+        service.deleteAuction(id, body == null ? null : body.reason(), principal.getUser());
         return ResponseEntity.noContent().build();
+    }
+
+    // UC-20 alt step 6: block info (who blocked, when, reason) for the user-detail page.
+    @GetMapping("/users/{id}/block-info")
+    public ResponseEntity<Map<String, Object>> blockInfo(@PathVariable Long id) {
+        return ResponseEntity.ok(service.latestBlockInfo(id));
     }
 
     private static Map<String, Object> paged(Object content, int page, int size, long totalElements, int totalPages) {
