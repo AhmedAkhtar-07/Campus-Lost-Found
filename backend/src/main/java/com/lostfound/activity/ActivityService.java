@@ -3,6 +3,7 @@ package com.lostfound.activity;
 import com.lostfound.activity.dto.ActivityItem;
 import com.lostfound.auction.Auction;
 import com.lostfound.auction.AuctionRepository;
+import com.lostfound.auction.AuctionStatus;
 import com.lostfound.auction.Bid;
 import com.lostfound.auction.BidRepository;
 import com.lostfound.auth.User;
@@ -52,12 +53,15 @@ public class ActivityService {
         // --- Reports owned by user ---
         List<LostFoundReport> myReports = reportRepo.findByOwner_IdOrderByCreatedAtDesc(user.getId());
         for (LostFoundReport r : myReports) {
+            String type = r.getType().name(); // LOST or FOUND
             items.add(new ActivityItem(
                 ActivityKind.REPORT_POSTED,
                 r.getCreatedAt(),
                 "You posted a " + r.getType().name().toLowerCase() + " report",
                 r.getTitle(),
-                "/reports/" + r.getId()
+                "/reports/" + r.getId(),
+                type,
+                null
             ));
             boolean terminal = r.getStatus() == ReportStatus.RETURNED
                 || r.getStatus() == ReportStatus.CANCELLED
@@ -68,7 +72,9 @@ public class ActivityService {
                     r.getUpdatedAt(),
                     resolutionTitle(r),
                     r.getTitle(),
-                    "/reports/" + r.getId()
+                    "/reports/" + r.getId(),
+                    type,
+                    null
                 ));
             }
         }
@@ -166,14 +172,25 @@ public class ActivityService {
             ));
         }
 
-        // --- Bids placed by user ---
+        // --- Bids placed by user (UC-23: split into Active / Won / Lost) ---
         for (Bid b : bidRepo.findByBidder_IdOrderByPlacedAtDesc(user.getId())) {
+            Auction a = b.getAuction();
+            String outcome;
+            if (a.getStatus() == AuctionStatus.LIVE) {
+                outcome = "ACTIVE";
+            } else {
+                // Once the auction has ended/paid/completed, the highest-bid bidder is the winner.
+                Long winnerId = a.getWinner() == null ? null : a.getWinner().getId();
+                outcome = (winnerId != null && winnerId.equals(user.getId())) ? "WON" : "LOST";
+            }
             items.add(new ActivityItem(
                 ActivityKind.AUCTION_BID_PLACED,
                 b.getPlacedAt(),
-                "You bid PKR " + b.getAmount() + " on \"" + b.getAuction().getFoundReport().getTitle() + "\"",
+                "You bid PKR " + b.getAmount() + " on \"" + a.getFoundReport().getTitle() + "\"",
                 null,
-                "/auctions/" + b.getAuction().getId()
+                "/auctions/" + a.getId(),
+                null,
+                outcome
             ));
         }
 

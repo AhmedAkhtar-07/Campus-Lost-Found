@@ -85,7 +85,10 @@ export default function ReportEdit() {
       if (newPhotos.length > 0) {
         await reportsApi.uploadPhotos(id, newPhotos)
       }
-      navigate(`/reports/${id}`, { replace: true })
+      navigate(`/reports/${id}`, {
+        replace: true,
+        state: { flash: 'Changes saved.' },
+      })
     } catch (err) {
       setError(err.response?.data?.message || 'Update failed.')
     } finally {

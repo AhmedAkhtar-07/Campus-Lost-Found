@@ -19,3 +19,20 @@ export const ACTIVITY_LABELS = {
   AUCTION_BID_PLACED: 'Bid placed',
   AUCTION_RESOLVED: 'Auction resolved',
 }
+
+// UC-23: which top-level tab each kind belongs to.
+export const ACTIVITY_TAB = {
+  REPORT_POSTED: 'lostfound',
+  REPORT_RESOLVED: 'lostfound',
+  CLAIM_SUBMITTED: 'lostfound',
+  CLAIM_ANSWERED: 'lostfound',
+  CLAIM_RECEIVED: 'lostfound',
+  CLAIM_RESPONDED: 'lostfound',
+  OFFER_SUBMITTED: 'barter',
+  OFFER_ANSWERED: 'barter',
+  OFFER_RECEIVED: 'barter',
+  OFFER_RESPONDED: 'barter',
+  AUCTION_STARTED: 'auctions',
+  AUCTION_BID_PLACED: 'auctions',
+  AUCTION_RESOLVED: 'auctions',
+}

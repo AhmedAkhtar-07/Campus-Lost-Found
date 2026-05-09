@@ -6,10 +6,13 @@ import { barterApi } from '../api/barter'
 import { ITEM_CATEGORIES, prettyEnum } from '../api/reports'
 import { useAuth } from '../context/AuthContext'
 
+// Same vocabulary as the BarterNew form (free-text on the wire, fixed picks in the UI).
+const BARTER_CONDITIONS = ['Like new', 'Good', 'Fair', 'Used']
+
 export default function BarterMarket() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'ADMIN'
-  const [filters, setFilters] = useState({ category: '', q: '' })
+  const [filters, setFilters] = useState({ category: '', condition: '', q: '' })
   const [data, setData] = useState({ content: [], totalElements: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -23,7 +26,7 @@ export default function BarterMarket() {
       .catch((e) => { if (!cancelled) setError(e.response?.data?.message || 'Failed to load.') })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [filters.category, filters.q])
+  }, [filters.category, filters.condition, filters.q])
 
   return (
     <div className="page">
@@ -36,7 +39,7 @@ export default function BarterMarket() {
               <h1 className="display">Trade <span className="italic-fancy">items</span></h1>
               <p className="muted">{data.totalElements ?? 0} listing(s) open for trade.</p>
             </div>
-            {!isAdmin && <Link to="/barter/new" className="btn btn--pill">+ New listing</Link>}
+            {!isAdmin && <Link to="/barter/new" className="btn btn--pill">Create Barter Post</Link>}
           </div>
 
           <div className="filter-bar">
@@ -48,6 +51,17 @@ export default function BarterMarket() {
               <option value="">All categories</option>
               {ITEM_CATEGORIES.map((c) => (
                 <option key={c} value={c}>{prettyEnum(c)}</option>
+              ))}
+            </select>
+
+            <select
+              className="input filter-bar__select"
+              value={filters.condition}
+              onChange={(e) => setFilters({ ...filters, condition: e.target.value })}
+            >
+              <option value="">All conditions</option>
+              {BARTER_CONDITIONS.map((c) => (
+                <option key={c} value={c}>{c}</option>
               ))}
             </select>
 
@@ -66,7 +80,7 @@ export default function BarterMarket() {
             <p className="muted italic-fancy">Loading…</p>
           ) : (data.content?.length ?? 0) === 0 ? (
             <div className="empty-state">
-              {filters.q || filters.category ? (
+              {filters.q || filters.category || filters.condition ? (
                 <>
                   <p className="display" style={{ fontSize: 'var(--fs-lg)' }}>No matching listings found.</p>
                   <p className="muted">Try clearing filters or search a different term.</p>
@@ -89,8 +103,11 @@ export default function BarterMarket() {
                   )}
                   <div className="report-card__body">
                     <div className="cluster" style={{ gap: 8 }}>
-                      <StatusBadge value={l.status} />
+                      <StatusBadge value={l.status} kind="barter" />
                       <span className="badge badge--muted">{prettyEnum(l.category)}</span>
+                      {l.itemCondition && (
+                        <span className="badge badge--muted">{l.itemCondition}</span>
+                      )}
                       {l.isOwner && <span className="badge badge--muted">Yours</span>}
                       {!l.isOwner && l.viewerOfferStatus && (
                         <span className="badge badge--ink">

@@ -41,7 +41,15 @@ export default function NotificationBell() {
 
   useEffect(() => {
     if (!open) return
-    loadRecent()
+    // UC-09 step 2: opening the panel marks all unread as read and clears the counter.
+    // Items keep their visual unread dot in the dropdown render below for the current view,
+    // so the user can still see what's new even though the count has been cleared.
+    loadRecent().then(() => {
+      if (count > 0) {
+        notificationsApi.markAllRead().catch(() => { /* ignore */ })
+        setCount(0)
+      }
+    })
     function onClick(e) {
       if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false)
     }

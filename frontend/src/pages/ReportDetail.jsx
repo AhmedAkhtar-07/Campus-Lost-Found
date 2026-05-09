@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import StatusBadge from '../components/StatusBadge'
 import PhotoGallery from '../components/PhotoGallery'
@@ -60,13 +60,24 @@ function statusBannerFor(r, data) {
 export default function ReportDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const { user } = useAuth()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [flash, setFlash] = useState(location.state?.flash || null)
 
   useEffect(() => { load() }, [id])
+
+  // Clear router state so the flash doesn't reappear on refresh / back-nav.
+  useEffect(() => {
+    if (location.state?.flash) {
+      navigate(location.pathname, { replace: true, state: {} })
+      const t = setTimeout(() => setFlash(null), 5000)
+      return () => clearTimeout(t)
+    }
+  }, [])
 
   async function load() {
     setLoading(true)
@@ -156,6 +167,7 @@ export default function ReportDetail() {
             </p>
           </div>
 
+          {flash && <div className="alert alert--outline" role="status">✓ {flash}</div>}
           {error && <div className="alert">{error}</div>}
 
           <AdminModerationPanel kind="report" id={r.id}
@@ -201,13 +213,13 @@ export default function ReportDetail() {
             <section className="form-card">
               <span className="eyebrow">Is this yours?</span>
               <h2 style={{ fontSize: 'var(--fs-md)', marginTop: 8, marginBottom: 8 }}>
-                Claim this <span className="italic-fancy">item</span>
+                Request <span className="italic-fancy">claim</span>
               </h2>
               <p className="muted small" style={{ marginBottom: 16 }}>
                 Answer the finder's verification questions. If they accept, you'll both receive each other's contact details.
               </p>
               <Link to={`/reports/${r.id}/claim`} className="btn btn--pill btn--sm">
-                Claim this item
+                Request claim
               </Link>
             </section>
           )}

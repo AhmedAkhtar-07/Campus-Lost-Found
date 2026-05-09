@@ -29,7 +29,7 @@ export default function MyBarter() {
               <h1 className="display">My <span className="italic-fancy">trades</span></h1>
               <p className="muted">Listings you posted and offers you've made.</p>
             </div>
-            <Link to="/barter/new" className="btn btn--pill">+ New listing</Link>
+            <Link to="/barter/new" className="btn btn--pill">Create Barter Post</Link>
           </div>
 
           <div className="chip-group">
@@ -64,7 +64,7 @@ export default function MyBarter() {
                     )}
                     <div className="claim-row__body">
                       <div className="cluster" style={{ gap: 8 }}>
-                        <StatusBadge value={l.status} />
+                        <StatusBadge value={l.status} kind="barter" />
                         <span className="small muted">
                           {new Date(l.createdAt).toLocaleDateString()}
                         </span>

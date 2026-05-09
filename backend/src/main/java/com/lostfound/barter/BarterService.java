@@ -164,7 +164,8 @@ public class BarterService {
     }
 
     @Transactional(readOnly = true)
-    public Page<BarterListingResponse> browse(ItemCategory category, String q, int page, int size, User viewer) {
+    public Page<BarterListingResponse> browse(ItemCategory category, String q, String condition,
+                                              int page, int size, User viewer) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
         Specification<BarterListing> spec = (root, cq, cb) -> {
             List<Predicate> preds = new ArrayList<>();
@@ -173,6 +174,11 @@ public class BarterService {
             preds.add(cb.equal(root.get("owner").get("accountStatus"),
                 com.lostfound.auth.AccountStatus.ACTIVE));
             if (category != null) preds.add(cb.equal(root.get("category"), category));
+            if (condition != null && !condition.isBlank()) {
+                // Case-insensitive equality on the free-text condition field.
+                preds.add(cb.equal(cb.lower(root.get("itemCondition")),
+                    condition.trim().toLowerCase()));
+            }
             if (q != null && !q.isBlank()) {
                 // Word-prefix match (pad with leading space) so "pen" doesn't match "open".
                 String like = "% " + q.trim().toLowerCase() + "%";

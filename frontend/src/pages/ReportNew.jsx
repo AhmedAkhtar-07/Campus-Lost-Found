@@ -87,7 +87,10 @@ export default function ReportNew() {
           form.type === 'FOUND' && prefillId ? Number(prefillId) : null,
       }
       const created = await reportsApi.create(body, photos)
-      navigate(`/reports/${created.id}`, { replace: true })
+      navigate(`/reports/${created.id}`, {
+        replace: true,
+        state: { flash: 'Report submitted — others can now see it on the feed.' },
+      })
     } catch (err) {
       const fields = err.response?.data?.fields
       const msg = err.response?.data?.message || 'Could not save the report.'

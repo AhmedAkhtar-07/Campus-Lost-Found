@@ -102,7 +102,7 @@ export default function BarterDetail() {
 
           <div className="stack-sm">
             <div className="cluster">
-              <StatusBadge value={l.status} />
+              <StatusBadge value={l.status} kind="barter" />
               <span className="badge badge--muted">{prettyEnum(l.category)}</span>
             </div>
             <h1 className="display" style={{ fontSize: 'var(--fs-xl)' }}>{l.title}</h1>

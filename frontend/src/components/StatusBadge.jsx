@@ -41,10 +41,16 @@ const LABEL = {
   PAID: 'Awaiting handover',
 }
 
-export default function StatusBadge({ value, label }) {
+// Per-context overrides. Barter listings call ACTIVE "Open" per spec.
+const LABEL_BY_KIND = {
+  barter: { ACTIVE: 'Open' },
+}
+
+export default function StatusBadge({ value, label, kind }) {
+  const override = kind && LABEL_BY_KIND[kind] && LABEL_BY_KIND[kind][value]
   return (
     <span className={`badge ${TONE[value] || 'badge--muted'}`}>
-      {label || LABEL[value] || prettyEnum(value)}
+      {label || override || LABEL[value] || prettyEnum(value)}
     </span>
   )
 }

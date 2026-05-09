@@ -41,11 +41,12 @@ public class BarterController {
     public ResponseEntity<Page<BarterListingResponse>> browse(
         @RequestParam(required = false) ItemCategory category,
         @RequestParam(required = false) String q,
+        @RequestParam(required = false) String condition,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size,
         @AuthenticationPrincipal AppUserDetails principal
     ) {
-        return ResponseEntity.ok(service.browse(category, q, page, size,
+        return ResponseEntity.ok(service.browse(category, q, condition, page, size,
             principal == null ? null : principal.getUser()));
     }
 
