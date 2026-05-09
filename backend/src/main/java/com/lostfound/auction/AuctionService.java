@@ -40,7 +40,9 @@ public class AuctionService {
     // Revert to AUCTION_ELIGIBILITY_DAYS-based check before submission.
     public static final java.time.Duration AUCTION_ELIGIBILITY_AGE = java.time.Duration.ofMinutes(1);
     /** UC-17: winner has this long to pay before forfeiture. */
-    public static final java.time.Duration PAYMENT_WINDOW = java.time.Duration.ofHours(48);
+    // TEMP TESTING: shortened from 48 hours to 10 minutes so the team can demo
+    // the payment-expiry / forfeit path. Revert to ofHours(48) before submission.
+    public static final java.time.Duration PAYMENT_WINDOW = java.time.Duration.ofMinutes(10);
 
     private final AuctionRepository auctionRepo;
     private final BidRepository bidRepo;
@@ -307,7 +309,7 @@ public class AuctionService {
                 a.getWinner(),
                 NotificationType.AUCTION_WON,
                 "You won the auction for \"" + a.getFoundReport().getTitle() + "\"",
-                "Pay PKR " + a.getFinalPrice() + " within 48 hours to claim it.",
+                "Pay PKR " + a.getFinalPrice() + " within 10 minutes to claim it.",
                 "/auctions/" + a.getId()
             );
             notifications.notify(
@@ -348,7 +350,7 @@ public class AuctionService {
             forfeited,
             NotificationType.AUCTION_FORFEITED,
             "Your win on \"" + a.getFoundReport().getTitle() + "\" was forfeited",
-            "Payment window of 48 hours expired without payment.",
+            "Payment window of 10 minutes expired without payment.",
             "/auctions/" + a.getId()
         );
 
@@ -377,7 +379,7 @@ public class AuctionService {
                 next.getBidder(),
                 NotificationType.AUCTION_WON,
                 "You won the auction for \"" + a.getFoundReport().getTitle() + "\"",
-                "The previous winner forfeited. Pay PKR " + next.getAmount() + " within 48 hours to claim it.",
+                "The previous winner forfeited. Pay PKR " + next.getAmount() + " within 10 minutes to claim it.",
                 "/auctions/" + a.getId()
             );
             notifications.notify(

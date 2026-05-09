@@ -71,7 +71,7 @@ export default function AdminAuditLog() {
                     <th>When</th>
                     <th>Action</th>
                     <th>Target</th>
-                    <th>Admin</th>
+                    <th>Admin ID</th>
                     <th>Reason</th>
                   </tr>
                 </thead>
@@ -95,7 +95,9 @@ export default function AdminAuditLog() {
                           </span>
                         </td>
                         <td>{link ? <Link to={link}>{targetCell}</Link> : targetCell}</td>
-                        <td>{row.adminName || '—'}</td>
+                        <td title={row.adminName || ''}>
+                          {row.adminId != null ? `id ${row.adminId}` : '—'}
+                        </td>
                         <td>
                           {row.reason
                             ? <span style={{ whiteSpace: 'pre-wrap' }}>{row.reason}</span>

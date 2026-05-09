@@ -47,6 +47,7 @@ export default function AuctionDetail() {
   const [busy, setBusy] = useState(false)
   const [bidAmount, setBidAmount] = useState('')
   const [bidError, setBidError] = useState(null)
+  const [bidOpen, setBidOpen] = useState(false)
   const [paying, setPaying] = useState(false)
   const [paymentIntent, setPaymentIntent] = useState(null)
   const paymentSectionRef = useRef(null)
@@ -200,7 +201,7 @@ export default function AuctionDetail() {
                     </p>
                   </div>
                   <button className="btn btn--pill" disabled={busy || paying} onClick={startPayment}>
-                    Pay PKR {a.finalPrice}
+                    Pay Now
                   </button>
                 </div>
               </div>
@@ -251,33 +252,52 @@ export default function AuctionDetail() {
             </dl>
           </section>
 
-          {/* Bidding (LIVE, non-finder) */}
+          {/* Bidding (LIVE, non-finder) — UC-16: button first, form expands on click. */}
           {a.status === 'LIVE' && !a.isFinder && user?.role === 'STUDENT' && (
             <section className="form-card">
               <span className="eyebrow">Place a bid</span>
-              <form onSubmit={placeBid} className="stack" style={{ marginTop: 12 }}>
-                <div className="field">
-                  <label htmlFor="bid">
+              {!bidOpen ? (
+                <>
+                  <p className="muted small" style={{ marginTop: 8, marginBottom: 12 }}>
                     {a.currentBid == null
-                      ? `Your bid (PKR) — exactly PKR ${a.startingPrice} or at least PKR ${Number(a.startingPrice) + Number(a.minimumBidIncrement || 1)}`
-                      : `Your bid (PKR) — minimum PKR ${minBid}`}
-                  </label>
-                  <input id="bid" type="number" min={a.startingPrice} step="1"
-                    className="input" required
-                    value={bidAmount}
-                    onChange={(e) => { setBidAmount(e.target.value); setBidError(null) }}
-                    placeholder={String(minBid)} />
-                </div>
-                {bidError && (
-                  <div className="alert" role="alert">{bidError}</div>
-                )}
-                <button type="submit" className="btn btn--pill btn--sm" disabled={busy}>
-                  {busy ? 'Placing…' : `Bid PKR ${bidAmount || minBid}`}
-                </button>
-                {a.isCurrentHighBidder && (
-                  <p className="small muted">You're the current high bidder.</p>
-                )}
-              </form>
+                      ? `No bids yet. Starting price PKR ${a.startingPrice} · minimum increment PKR ${a.minimumBidIncrement}.`
+                      : `Current bid PKR ${a.currentBid}${a.currentBidderName ? ` (by ${a.currentBidderName})` : ''}. Next bid must be at least PKR ${minBid}.`}
+                  </p>
+                  <button className="btn btn--pill btn--sm" onClick={() => setBidOpen(true)}>
+                    Place Bid
+                  </button>
+                  {a.isCurrentHighBidder && (
+                    <p className="small muted" style={{ marginTop: 8 }}>You're the current high bidder.</p>
+                  )}
+                </>
+              ) : (
+                <form onSubmit={placeBid} className="stack" style={{ marginTop: 12 }}>
+                  <div className="field">
+                    <label htmlFor="bid">
+                      {a.currentBid == null
+                        ? `Your bid (PKR) — exactly PKR ${a.startingPrice} or at least PKR ${Number(a.startingPrice) + Number(a.minimumBidIncrement || 1)}`
+                        : `Your bid (PKR) — minimum PKR ${minBid}`}
+                    </label>
+                    <input id="bid" type="number" min={a.startingPrice} step="1"
+                      className="input" required
+                      value={bidAmount}
+                      onChange={(e) => { setBidAmount(e.target.value); setBidError(null) }}
+                      placeholder={String(minBid)} />
+                  </div>
+                  {bidError && (
+                    <div className="alert" role="alert">{bidError}</div>
+                  )}
+                  <div className="cluster">
+                    <button type="submit" className="btn btn--pill btn--sm" disabled={busy}>
+                      {busy ? 'Placing…' : 'Place Bid'}
+                    </button>
+                    <button type="button" className="btn btn--ghost btn--sm" disabled={busy}
+                      onClick={() => { setBidOpen(false); setBidError(null) }}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
             </section>
           )}
 
@@ -319,9 +339,10 @@ export default function AuctionDetail() {
                 <dt>Reference</dt><dd>{a.payment.transactionRef}</dd>
                 <dt>Amount</dt><dd>PKR {a.payment.amountPkr} (USD {a.payment.amountUsd})</dd>
                 <dt>Method</dt><dd>{a.payment.method}</dd>
-                <dt>Status</dt><dd>{a.payment.status}</dd>
+                <dt>Status</dt><dd>{a.payment.status === 'COMPLETED' ? 'PAID' : a.payment.status}</dd>
                 <dt>Stripe ID</dt><dd><code style={{ fontSize: '0.85em' }}>{a.payment.stripePaymentIntentId}</code></dd>
                 <dt>Paid at</dt><dd>{new Date(a.payment.completedAt).toLocaleString()}</dd>
+                {/* Hidden duplicate to avoid an empty line — Status above is shown as PAID. */}
               </dl>
             </section>
           )}

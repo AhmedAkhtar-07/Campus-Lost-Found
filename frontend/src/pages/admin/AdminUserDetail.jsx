@@ -112,7 +112,7 @@ export default function AdminUserDetail() {
               <dt>Email</dt><dd>{u.email}</dd>
               <dt>Role</dt><dd>{u.role}</dd>
               <dt>Status</dt><dd>{u.accountStatus}</dd>
-              <dt>Joined</dt><dd>{new Date(u.joinDate).toLocaleString()}</dd>
+              <dt>Registration date</dt><dd>{new Date(u.joinDate).toLocaleString()}</dd>
             </dl>
           </section>
 
@@ -131,8 +131,8 @@ export default function AdminUserDetail() {
             <span className="eyebrow">Activity</span>
             <dl className="kv" style={{ marginTop: 12 }}>
               <dt>Reports created</dt><dd>{u.reportsCreated}</dd>
-              <dt>Barter listings posted</dt><dd>{u.bartersPosted}</dd>
-              <dt>Auctions started</dt><dd>{u.auctionsStarted}</dd>
+              <dt>Barters posted</dt><dd>{u.bartersPosted}</dd>
+              <dt>Auction activity</dt><dd>{u.auctionsStarted}</dd>
               <dt>Bids placed</dt><dd>{u.bidsPlaced}</dd>
               <dt>Claims submitted</dt><dd>{u.claimsSubmitted}</dd>
               <dt>Flags / admin actions</dt><dd>{u.flagsAgainstUser}</dd>

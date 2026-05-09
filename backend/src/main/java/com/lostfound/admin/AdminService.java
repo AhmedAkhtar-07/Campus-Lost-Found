@@ -373,10 +373,13 @@ public class AdminService {
     }
 
     private void notifyContentRemoved(User owner, String kind, String title, String reason) {
-        String msg = (reason == null || reason.isBlank()) ? "No reason provided." : reason.trim();
+        String msg = (reason == null || reason.isBlank()) ? null : reason.trim();
+        // UC-19 step 11: spec wording — "Your post has been removed for violating guidelines".
+        String body = "Your " + kind + " \"" + title + "\" has been removed for violating guidelines"
+            + (msg == null ? "." : " — " + msg + ".");
         notifications.notify(owner, NotificationType.ADMIN_CONTENT_REMOVED,
-            "Your " + kind + " was removed by an admin",
-            "\"" + title + "\" — reason: " + msg, "/");
+            "Your post has been removed for violating guidelines",
+            body, "/");
     }
 
     @Transactional(readOnly = true)

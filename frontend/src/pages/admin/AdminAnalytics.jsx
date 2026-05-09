@@ -3,6 +3,8 @@ import {
   CartesianGrid, Legend, Line, LineChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
+import jsPDF from 'jspdf'
+import autoTable from 'jspdf-autotable'
 import TopNav from '../../components/TopNav'
 import { adminApi } from '../../api/admin'
 import { ITEM_CATEGORIES, prettyEnum } from '../../api/reports'
@@ -139,6 +141,74 @@ export default function AdminAnalytics() {
     URL.revokeObjectURL(url)
   }
 
+  // UC-21: PDF export of the dashboard. Uses jsPDF + autoTable so the layout
+  // mirrors the on-screen breakdowns (header, totals strip, then one section per chart).
+  function exportPdf() {
+    if (!data) return
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' })
+    const today = new Date().toISOString().slice(0, 10)
+    doc.setFontSize(18); doc.text('Lost & Found — Analytics report', 40, 50)
+    doc.setFontSize(10); doc.setTextColor(120)
+    doc.text(`Generated ${today} · ${rangeLabels[range]}`, 40, 68)
+    if (locationFilter) doc.text(`Location filter: ${locationFilter}`, 40, 82)
+    if (userStatusFilter) doc.text(`User status: ${userStatusFilter}`, 40, 96)
+
+    let y = 120
+    autoTable(doc, {
+      startY: y,
+      head: [['Metric', 'Count']],
+      body: [
+        ['Total users', data.totalUsers],
+        ['Active users', data.activeUsers],
+        ['Blocked users', data.blockedUsers],
+        ['Total reports', data.totalReports],
+        ['Total claims', data.totalClaims],
+        ['Total auctions', data.totalAuctions],
+        ['Total barter listings', data.totalBarters],
+        ['Payment volume (PKR)', Number(data.totalPaymentVolumePkr || 0)],
+      ],
+      theme: 'grid',
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [10, 10, 10] },
+    })
+
+    const writeMap = (title, m) => {
+      const entries = Object.entries(m || {})
+      if (entries.length === 0) return
+      autoTable(doc, {
+        startY: doc.lastAutoTable.finalY + 24,
+        head: [[title, 'Count']],
+        body: entries.map(([k, v]) => [k, Number(v || 0)]),
+        theme: 'striped',
+        styles: { fontSize: 9 },
+        headStyles: { fillColor: [10, 10, 10] },
+      })
+    }
+    writeMap('Reports overview', data.reportsOverview)
+    writeMap('Reports by category', fillCategories(data.reportsByCategory))
+    writeMap('Top locations', data.topLocations)
+    writeMap('Claims by status', claimBuckets(data))
+
+    if (data.reportsOverTime) {
+      const rows = []
+      Object.entries(data.reportsOverTime).forEach(([bucket, by]) => {
+        rows.push([bucket, Number(by?.LOST || 0), Number(by?.FOUND || 0)])
+      })
+      if (rows.length > 0) {
+        autoTable(doc, {
+          startY: doc.lastAutoTable.finalY + 24,
+          head: [['Period', 'Lost', 'Found']],
+          body: rows,
+          theme: 'striped',
+          styles: { fontSize: 9 },
+          headStyles: { fillColor: [10, 10, 10] },
+        })
+      }
+    }
+
+    doc.save(`analytics-${today}.pdf`)
+  }
+
   return (
     <div className="page">
       <TopNav />
@@ -181,9 +251,14 @@ export default function AdminAnalytics() {
                   <button type="submit" className="btn btn--sm">Apply</button>
                 </form>
               )}
-              <button type="button" className="btn btn--ghost btn--sm" onClick={exportCsv} disabled={!data} style={{ marginLeft: 'auto' }}>
-                Export CSV
-              </button>
+              <div className="cluster" style={{ marginLeft: 'auto', gap: 'var(--s-2)' }}>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={exportCsv} disabled={!data}>
+                  Export CSV
+                </button>
+                <button type="button" className="btn btn--sm" onClick={exportPdf} disabled={!data}>
+                  Export PDF
+                </button>
+              </div>
             </div>
             {/* UC-21 alt step 4: location + user-status filters apply to all charts. */}
             <form onSubmit={(e) => { e.preventDefault(); load() }} className="cluster"

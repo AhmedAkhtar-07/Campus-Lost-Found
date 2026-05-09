@@ -4,7 +4,8 @@ import TopNav from '../components/TopNav'
 import StatusBadge from '../components/StatusBadge'
 import { auctionsApi } from '../api/auctions'
 
-function timeLeft(iso) {
+function timeLabel(iso, status) {
+  if (status !== 'LIVE') return null
   const ms = new Date(iso).getTime() - Date.now()
   if (ms <= 0) return 'ending soon'
   const m = Math.floor(ms / 60000)
@@ -36,7 +37,7 @@ export default function AuctionMarket() {
           <div className="stack-sm">
             <span className="eyebrow">Auctions</span>
             <h1 className="display">Bid on <span className="italic-fancy">unclaimed items</span></h1>
-            <p className="muted">{data.totalElements ?? 0} live auction(s).</p>
+            <p className="muted">{data.totalElements ?? 0} auction(s) — live and recently ended.</p>
           </div>
 
           {error && <div className="alert">{error}</div>}
@@ -45,7 +46,7 @@ export default function AuctionMarket() {
             <p className="muted italic-fancy">Loading…</p>
           ) : (data.content?.length ?? 0) === 0 ? (
             <div className="empty-state">
-              <p className="display" style={{ fontSize: 'var(--fs-lg)' }}>No auctions live right now.</p>
+              <p className="display" style={{ fontSize: 'var(--fs-lg)' }}>No auctions yet.</p>
               <p className="muted">Items appear here when finders auction unclaimed FOUND posts (10+ days old).</p>
             </div>
           ) : (
@@ -60,7 +61,9 @@ export default function AuctionMarket() {
                   <div className="report-card__body">
                     <div className="cluster" style={{ gap: 8 }}>
                       <StatusBadge value={a.status} />
-                      <span className="badge badge--muted">{timeLeft(a.endsAt)}</span>
+                      {timeLabel(a.endsAt, a.status) && (
+                        <span className="badge badge--muted">{timeLabel(a.endsAt, a.status)}</span>
+                      )}
                     </div>
                     <p className="report-card__title">{a.reportTitle}</p>
                     <p className="small muted">
