@@ -32,4 +32,8 @@ export const adminApi = {
     client.get('/admin/auctions', { params }).then((r) => r.data),
   deleteAuction: (id, reason) =>
     client.delete(`/admin/auctions/${id}`, { data: { reason } }).then((r) => r.data),
+
+  // UC-19/20 audit log — chronological list of every admin action.
+  auditLog: (params = {}) =>
+    client.get('/admin/audit', { params }).then((r) => r.data),
 }

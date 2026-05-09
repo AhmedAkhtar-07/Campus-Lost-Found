@@ -5,6 +5,7 @@ import {
 } from 'recharts'
 import TopNav from '../../components/TopNav'
 import { adminApi } from '../../api/admin'
+import { ITEM_CATEGORIES, prettyEnum } from '../../api/reports'
 
 export default function AdminAnalytics() {
   const [data, setData] = useState(null)
@@ -122,7 +123,7 @@ export default function AdminAnalytics() {
     add('Reports overview', data.reportsOverview)
     add('Reports by category', data.reportsByCategory)
     add('Top locations', data.topLocations)
-    add('Claims by status', pickClaimStatuses(data.claimsByStatus))
+    add('Claims by status', claimBuckets(data))
     if (data.reportsOverTime) {
       Object.entries(data.reportsOverTime).forEach(([month, byType]) => {
         Object.entries(byType || {}).forEach(([t, v]) => rows.push([`Reports over time: ${month} ${t}`, v]))
@@ -243,7 +244,11 @@ export default function AdminAnalytics() {
 
               <section className="form-card">
                 <span className="eyebrow">Reports by category</span>
-                <Breakdown map={data.reportsByCategory} total={data.totalReports} />
+                <Breakdown
+                  map={fillCategories(data.reportsByCategory)}
+                  total={data.totalReports}
+                  preserveOrder
+                />
               </section>
 
               <section className="form-card">
@@ -253,12 +258,13 @@ export default function AdminAnalytics() {
 
               <section className="form-card">
                 <span className="eyebrow">Claims by status</span>
+                <p className="small muted" style={{ marginTop: 4 }}>
+                  Claims Created vs Accepted vs Rejected.
+                </p>
                 <Breakdown
-                  map={pickClaimStatuses(data.claimsByStatus)}
-                  total={
-                    Object.values(pickClaimStatuses(data.claimsByStatus) || {})
-                      .reduce((a, b) => a + Number(b || 0), 0)
-                  }
+                  map={claimBuckets(data)}
+                  total={data.totalClaims}
+                  preserveOrder
                 />
               </section>
 
@@ -342,14 +348,26 @@ function prettyBucket(b, isDaily) {
   return dt.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
 }
 
-// UC-21 9: Claims chart should show Created vs Accepted vs Rejected — not Withdrawn.
-function pickClaimStatuses(map) {
-  if (!map) return {}
+// UC-21: Claims chart shows Created (total) vs Accepted vs Rejected only.
+// Withdrawn / pending are deliberately excluded from this view.
+function claimBuckets(data) {
+  if (!data) return {}
+  const by = data.claimsByStatus || {}
   const out = {}
-  // ACCEPTED + REJECTED come straight from the backend; "Created" = total claims this period.
-  if (map.ACCEPTED != null) out.ACCEPTED = map.ACCEPTED
-  if (map.REJECTED != null) out.REJECTED = map.REJECTED
-  if (map.PENDING != null) out.PENDING = map.PENDING
+  out['Claims Created'] = Number(data.totalClaims || 0)
+  out['Accepted'] = Number(by.ACCEPTED || 0)
+  out['Rejected'] = Number(by.REJECTED || 0)
+  return out
+}
+
+// Reports by category: pre-seed every ItemCategory with 0 so the chart shows
+// the full vocabulary even when nothing has been reported in that category yet.
+function fillCategories(raw) {
+  const out = {}
+  for (const c of ITEM_CATEGORIES) out[prettyEnum(c)] = 0
+  for (const [k, v] of Object.entries(raw || {})) {
+    out[prettyEnum(k)] = Number(v || 0)
+  }
   return out
 }
 

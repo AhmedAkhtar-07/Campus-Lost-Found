@@ -24,6 +24,7 @@ export default function TopNav() {
           {isAdmin && <NavLink to="/admin/moderation" className={navClass}>Moderation</NavLink>}
           {isAdmin && <NavLink to="/admin/users" className={navClass}>Users</NavLink>}
           {isAdmin && <NavLink to="/admin/analytics" className={navClass}>Analytics</NavLink>}
+          {isAdmin && <NavLink to="/admin/audit" className={navClass}>Audit log</NavLink>}
         </nav>
 
         <div className="topnav__user">

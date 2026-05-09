@@ -3,6 +3,8 @@ package com.lostfound.admin;
 import com.lostfound.admin.dto.AdminUserDetail;
 import com.lostfound.admin.dto.AdminUserResponse;
 import com.lostfound.admin.dto.AnalyticsResponse;
+import com.lostfound.admin.dto.ModerationLogEntry;
+import org.springframework.data.domain.PageRequest;
 import com.lostfound.auction.Auction;
 import com.lostfound.auction.AuctionStatus;
 import com.lostfound.auction.dto.AuctionSummary;
@@ -38,9 +40,25 @@ import java.util.Map;
 public class AdminController {
 
     private final AdminService service;
+    private final ModerationLogRepository moderationLogRepo;
 
-    public AdminController(AdminService service) {
+    public AdminController(AdminService service, ModerationLogRepository moderationLogRepo) {
         this.service = service;
+        this.moderationLogRepo = moderationLogRepo;
+    }
+
+    /** UC-19 step 10 / UC-20 step 10: full chronological audit trail of admin actions. */
+    @GetMapping("/audit")
+    public ResponseEntity<Map<String, Object>> auditLog(
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "50") int size
+    ) {
+        Page<ModerationLog> p = moderationLogRepo.findAllByOrderByCreatedAtDesc(
+            PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 200)));
+        return ResponseEntity.ok(paged(
+            p.getContent().stream().map(ModerationLogEntry::from).toList(),
+            p.getNumber(), p.getSize(), p.getTotalElements(), p.getTotalPages()
+        ));
     }
 
     public record ReasonRequest(String reason) {}
