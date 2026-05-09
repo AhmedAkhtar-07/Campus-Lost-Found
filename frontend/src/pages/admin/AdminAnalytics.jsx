@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react'
+import {
+  CartesianGrid, Legend, Line, LineChart,
+  ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from 'recharts'
 import TopNav from '../../components/TopNav'
 import { adminApi } from '../../api/admin'
 
@@ -115,11 +119,10 @@ export default function AdminAnalytics() {
     rows.push(['Total barter listings', data.totalBarters])
     rows.push(['Revenue (PKR)', Number(data.totalPaymentVolumePkr || 0)])
     const add = (label, map) => Object.entries(map || {}).forEach(([k, v]) => rows.push([`${label}: ${k}`, v]))
-    add('Reports by status', data.reportsByStatus)
-    add('Reports by type', data.reportsByType)
+    add('Reports overview', data.reportsOverview)
     add('Reports by category', data.reportsByCategory)
     add('Top locations', data.topLocations)
-    add('Claims by status', data.claimsByStatus)
+    add('Claims by status', pickClaimStatuses(data.claimsByStatus))
     if (data.reportsOverTime) {
       Object.entries(data.reportsOverTime).forEach(([month, byType]) => {
         Object.entries(byType || {}).forEach(([t, v]) => rows.push([`Reports over time: ${month} ${t}`, v]))
@@ -231,13 +234,11 @@ export default function AdminAnalytics() {
               </section>
 
               <section className="form-card">
-                <span className="eyebrow">Reports by status</span>
-                <Breakdown map={data.reportsByStatus} total={data.totalReports} />
-              </section>
-
-              <section className="form-card">
-                <span className="eyebrow">Reports by type</span>
-                <Breakdown map={data.reportsByType} total={data.totalReports} />
+                <span className="eyebrow">Reports overview</span>
+                <p className="small muted" style={{ marginTop: 4 }}>
+                  Active items split by type; resolved items split by outcome.
+                </p>
+                <Breakdown map={data.reportsOverview} total={data.totalReports} preserveOrder />
               </section>
 
               <section className="form-card">
@@ -252,7 +253,13 @@ export default function AdminAnalytics() {
 
               <section className="form-card">
                 <span className="eyebrow">Claims by status</span>
-                <Breakdown map={data.claimsByStatus} total={data.totalClaims} />
+                <Breakdown
+                  map={pickClaimStatuses(data.claimsByStatus)}
+                  total={
+                    Object.values(pickClaimStatuses(data.claimsByStatus) || {})
+                      .reduce((a, b) => a + Number(b || 0), 0)
+                  }
+                />
               </section>
 
             </>
@@ -294,46 +301,43 @@ function TimeSeries({ series }) {
   if (months.length === 0) {
     return <p className="muted small" style={{ marginTop: 8 }}>No data in this range yet.</p>
   }
-  // Find the largest single-bar value across all months for scaling.
-  let max = 0
-  for (const m of months) {
-    const lost = series[m]?.LOST || 0
-    const found = series[m]?.FOUND || 0
-    if (lost > max) max = lost
-    if (found > max) max = found
-  }
+  // recharts wants an array of points; we build [{month, Lost, Found}, ...].
+  const data = months.map((m) => ({
+    month: m,
+    Lost: series[m]?.LOST || 0,
+    Found: series[m]?.FOUND || 0,
+  }))
   return (
-    <div className="stack-sm" style={{ marginTop: 12 }}>
-      <div className="cluster" style={{ gap: 16 }}>
-        <span className="small muted"><span className="bar-row__fill" style={{ display: 'inline-block', width: 12, height: 12, background: '#0a0a0a', verticalAlign: 'middle', marginRight: 6 }} />Lost</span>
-        <span className="small muted"><span className="bar-row__fill" style={{ display: 'inline-block', width: 12, height: 12, background: '#7d756a', verticalAlign: 'middle', marginRight: 6 }} />Found</span>
-      </div>
-      {months.map((m) => {
-        const lost = series[m]?.LOST || 0
-        const found = series[m]?.FOUND || 0
-        const lostPct = max > 0 ? Math.round((lost / max) * 100) : 0
-        const foundPct = max > 0 ? Math.round((found / max) * 100) : 0
-        return (
-          <div key={m} className="stack-sm" style={{ marginBottom: 8 }}>
-            <div className="cluster" style={{ justifyContent: 'space-between' }}>
-              <span className="small">{m}</span>
-              <span className="small muted">L: {lost} · F: {found}</span>
-            </div>
-            <div className="bar-row__track" style={{ background: '#efeae0', height: 8 }}>
-              <div style={{ width: `${lostPct}%`, height: '100%', background: '#0a0a0a' }} />
-            </div>
-            <div className="bar-row__track" style={{ background: '#efeae0', height: 8, marginTop: 2 }}>
-              <div style={{ width: `${foundPct}%`, height: '100%', background: '#7d756a' }} />
-            </div>
-          </div>
-        )
-      })}
+    <div style={{ width: '100%', height: 300, marginTop: 12 }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 10, right: 24, left: 0, bottom: 8 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#efeae0" />
+          <XAxis dataKey="month" stroke="#7d756a" tick={{ fontSize: 12 }} />
+          <YAxis allowDecimals={false} stroke="#7d756a" tick={{ fontSize: 12 }} />
+          <Tooltip />
+          <Legend />
+          <Line type="monotone" dataKey="Lost"  stroke="#0a0a0a" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+          <Line type="monotone" dataKey="Found" stroke="#7d756a" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+        </LineChart>
+      </ResponsiveContainer>
     </div>
   )
 }
 
-function Breakdown({ map, total }) {
-  const entries = Object.entries(map || {}).sort((a, b) => b[1] - a[1])
+// UC-21 9: Claims chart should show Created vs Accepted vs Rejected — not Withdrawn.
+function pickClaimStatuses(map) {
+  if (!map) return {}
+  const out = {}
+  // ACCEPTED + REJECTED come straight from the backend; "Created" = total claims this period.
+  if (map.ACCEPTED != null) out.ACCEPTED = map.ACCEPTED
+  if (map.REJECTED != null) out.REJECTED = map.REJECTED
+  if (map.PENDING != null) out.PENDING = map.PENDING
+  return out
+}
+
+function Breakdown({ map, total, preserveOrder }) {
+  const raw = Object.entries(map || {})
+  const entries = preserveOrder ? raw : raw.sort((a, b) => b[1] - a[1])
   if (entries.length === 0) return <p className="muted small" style={{ marginTop: 8 }}>No data yet.</p>
   return (
     <div className="stack-sm" style={{ marginTop: 12 }}>

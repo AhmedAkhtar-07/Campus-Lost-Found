@@ -108,7 +108,6 @@ export default function BarterMarket() {
                       {l.itemCondition && (
                         <span className="badge badge--muted">{l.itemCondition}</span>
                       )}
-                      {l.isOwner && <span className="badge badge--muted">Yours</span>}
                       {!l.isOwner && l.viewerOfferStatus && (
                         <span className="badge badge--ink">
                           {l.viewerOfferStatus === 'PENDING' ? 'Offer pending' : `Offer ${l.viewerOfferStatus.toLowerCase()}`}

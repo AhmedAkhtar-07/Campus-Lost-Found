@@ -463,6 +463,24 @@ public class AdminService {
             .collect(Collectors.groupingBy(r -> r.getStatus().name(), Collectors.counting()));
         Map<String, Long> reportsByType = reports.stream()
             .collect(Collectors.groupingBy(r -> r.getType().name(), Collectors.counting()));
+
+        // UC-21: single-chart overview — splits active reports by Lost/Found type
+        // and lumps every other status into its own bucket. Order matters for the chart.
+        java.util.LinkedHashMap<String, Long> reportsOverview = new java.util.LinkedHashMap<>();
+        reportsOverview.put("Lost", 0L);
+        reportsOverview.put("Found", 0L);
+        reportsOverview.put("Returned", 0L);
+        reportsOverview.put("Expired", 0L);
+        reportsOverview.put("Cancelled", 0L);
+        for (LostFoundReport r : reports) {
+            String key = switch (r.getStatus()) {
+                case RETURNED -> "Returned";
+                case EXPIRED -> "Expired";
+                case CANCELLED -> "Cancelled";
+                default -> r.getType().name().equals("LOST") ? "Lost" : "Found";
+            };
+            reportsOverview.merge(key, 1L, Long::sum);
+        }
         Map<String, Long> reportsByCategory = reports.stream()
             .collect(Collectors.groupingBy(r -> r.getCategory().name(), Collectors.counting()));
         // Top 5 locations by frequency (case-insensitive grouping).
@@ -513,7 +531,7 @@ public class AdminService {
         return new AnalyticsResponse(
             totalUsers, active, blocked,
             reports.size(), reportsByStatus, reportsByType, reportsByCategory, topLocations,
-            reportsOverTime,
+            reportsOverTime, reportsOverview,
             claims.size(), claimsByStatus,
             auctions.size(), auctionsByStatus, revenue,
             barters.size(), bartersByStatus

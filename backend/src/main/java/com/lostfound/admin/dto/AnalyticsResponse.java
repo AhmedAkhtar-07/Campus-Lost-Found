@@ -18,6 +18,11 @@ public record AnalyticsResponse(
      * Outer key = "YYYY-MM" (month bucket, sorted ascending), inner key = "LOST"/"FOUND" → count.
      */
     Map<String, Map<String, Long>> reportsOverTime,
+    /**
+     * UC-21 single-chart overview: Lost / Found / Returned / Expired / Cancelled buckets,
+     * preserving that order. Active reports split by type; terminal statuses lumped together.
+     */
+    Map<String, Long> reportsOverview,
     long totalClaims,
     Map<String, Long> claimsByStatus,
     long totalAuctions,

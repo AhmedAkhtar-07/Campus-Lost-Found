@@ -102,7 +102,7 @@ export default function BarterDetail() {
 
           <div className="stack-sm">
             <div className="cluster">
-              <StatusBadge value={l.status} kind="barter" />
+              <StatusBadge value={l.status} kind="barter" />{/* AGREED → "Accepted" */}
               <span className="badge badge--muted">{prettyEnum(l.category)}</span>
             </div>
             <h1 className="display" style={{ fontSize: 'var(--fs-xl)' }}>{l.title}</h1>
@@ -222,7 +222,17 @@ export default function BarterDetail() {
           )}
 
           {/* AGREED: accepted offer + confirm flow */}
-          {accepted && (l.status === 'AGREED' || l.status === 'COMPLETED') && (
+          {accepted && (l.status === 'AGREED' || l.status === 'COMPLETED') && (() => {
+            const ownerDone = !!accepted.ownerConfirmedAt
+            const offererDone = !!accepted.offererConfirmedAt
+            // Per-side waiting message: shown only when one side has confirmed
+            // and we are waiting on the other (UC-14 step 7).
+            let waitingMsg = null
+            if (l.status === 'AGREED') {
+              if (ownerDone && !offererDone) waitingMsg = 'Waiting for other party confirmation'
+              else if (!ownerDone && offererDone) waitingMsg = 'Waiting for other party confirmation'
+            }
+            return (
             <section className="form-card">
               <span className="eyebrow">
                 {l.status === 'COMPLETED' ? 'Trade completed' : 'Trade in progress'}
@@ -230,7 +240,9 @@ export default function BarterDetail() {
               <p className="muted small" style={{ marginTop: 4, marginBottom: 12 }}>
                 {l.status === 'COMPLETED'
                   ? 'Both parties confirmed the exchange.'
-                  : 'Use the contact details below to meet up. Each side confirms once the items have been exchanged.'}
+                  : waitingMsg
+                    ? waitingMsg + '.'
+                    : 'Use the contact details below to meet up. Each side confirms once the items have been exchanged.'}
               </p>
               <dl className="kv">
                 <dt>Other party</dt>
@@ -243,8 +255,8 @@ export default function BarterDetail() {
               </dl>
               <div className="cluster" style={{ marginTop: 16 }}>
                 <span className="small muted">
-                  Owner confirmed: {accepted.ownerConfirmedAt ? '✓' : '—'} ·
-                  Offerer confirmed: {accepted.offererConfirmedAt ? '✓' : '—'}
+                  Owner: <strong>{ownerDone ? 'Confirmed' : 'Not Confirmed'}</strong> ·
+                  Offerer: <strong>{offererDone ? 'Confirmed' : 'Not Confirmed'}</strong>
                 </span>
               </div>
               {l.status === 'AGREED' &&
@@ -260,7 +272,8 @@ export default function BarterDetail() {
                 </div>
               )}
             </section>
-          )}
+            )
+          })()}
 
           {/* Owner manage */}
           {l.isOwner && (l.status === 'ACTIVE' || l.status === 'AGREED') && (() => {
@@ -313,13 +326,13 @@ function BarterOfferForm({ busy, onSubmit }) {
       <section className="form-card">
         <span className="eyebrow">Interested?</span>
         <h2 style={{ fontSize: 'var(--fs-md)', marginTop: 8, marginBottom: 8 }}>
-          Propose a <span className="italic-fancy">trade</span>
+          Submit a trade <span className="italic-fancy">request</span>
         </h2>
         <p className="muted small" style={{ marginBottom: 16 }}>
           Describe what you'd offer in exchange. If accepted, you'll both receive each other's contact details.
         </p>
         <button className="btn btn--pill btn--sm" onClick={() => setOpen(true)}>
-          Make an offer
+          Submit Trade Request
         </button>
       </section>
     )
@@ -327,7 +340,7 @@ function BarterOfferForm({ busy, onSubmit }) {
 
   return (
     <section className="form-card">
-      <span className="eyebrow">Your trade offer</span>
+      <span className="eyebrow">Your trade request</span>
       <form onSubmit={submit} className="stack" style={{ marginTop: 12 }}>
         <div className="field">
           <label htmlFor="offerTitle">Item you're offering</label>
@@ -364,7 +377,7 @@ function BarterOfferForm({ busy, onSubmit }) {
             </span>
           )}
           <button type="submit" className="btn btn--pill btn--sm" disabled={busy || photoMissing}>
-            {busy ? 'Submitting…' : 'Submit offer'}
+            {busy ? 'Submitting…' : 'Submit Trade Request'}
           </button>
           <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(false)}>Cancel</button>
         </div>

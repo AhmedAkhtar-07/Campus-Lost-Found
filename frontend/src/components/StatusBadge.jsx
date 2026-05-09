@@ -41,9 +41,9 @@ const LABEL = {
   PAID: 'Awaiting handover',
 }
 
-// Per-context overrides. Barter listings call ACTIVE "Open" per spec.
+// Per-context overrides. Barter listings call ACTIVE "Open" and AGREED "Accepted" per spec.
 const LABEL_BY_KIND = {
-  barter: { ACTIVE: 'Open' },
+  barter: { ACTIVE: 'Open', AGREED: 'Accepted' },
 }
 
 export default function StatusBadge({ value, label, kind }) {
