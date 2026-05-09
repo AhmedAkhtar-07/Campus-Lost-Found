@@ -53,6 +53,10 @@ export const ITEM_CATEGORIES = [
   'KEYS',
   'BAGS',
   'WATER_BOTTLE',
+  'STATIONERY',
+  'WALLET',
+  'JEWELRY',
+  'EYEWEAR',
   'OTHER',
 ]
 

@@ -9,8 +9,29 @@ import { useAuth } from '../context/AuthContext'
 import { barterApi, BARTER_REJECT_REASONS } from '../api/barter'
 import { ITEM_CATEGORIES, prettyEnum } from '../api/reports'
 
-function listingBanner(l) {
-  if (l.status === 'AGREED') return `Trade agreed — both parties need to confirm completion below.`
+// Per-side waiting message — viewer-aware so the banner asks the right person to act.
+//   viewerSide: 'owner' | 'offerer' | null  (null = viewer is neither party, e.g. admin)
+function listingBanner(l, accepted, viewerSide) {
+  if (l.status === 'AGREED') {
+    const ownerDone = !!accepted?.ownerConfirmedAt
+    const offererDone = !!accepted?.offererConfirmedAt
+    if (ownerDone && offererDone) {
+      // Edge: data still says AGREED but both confirmed — server flips to COMPLETED
+      // on the next mutation. Fall through to the generic message in the meantime.
+      return `Trade agreed — both parties need to confirm completion below.`
+    }
+    if (viewerSide === 'owner') {
+      if (!ownerDone) return `The other party has confirmed. Waiting for your confirmation.`
+      if (!offererDone) return `You confirmed. Waiting for the other party's confirmation.`
+    }
+    if (viewerSide === 'offerer') {
+      if (!offererDone) return `The other party has confirmed. Waiting for your confirmation.`
+      if (!ownerDone) return `You confirmed. Waiting for the other party's confirmation.`
+    }
+    // Viewer is neither party (admin, etc.) — show neutral progress.
+    if (ownerDone || offererDone) return `One party has confirmed; waiting for the other.`
+    return `Trade agreed — both parties need to confirm completion below.`
+  }
   if (l.status === 'COMPLETED') return `Trade already completed. No further action is possible on this listing.`
   if (l.status === 'CANCELLED') return `This listing was cancelled.`
   return null
@@ -92,6 +113,8 @@ export default function BarterDetail() {
   const viewerOfferStatus = l.viewerOfferStatus || null
   const canOffer = !l.isOwner && isStudent && l.status === 'ACTIVE' && viewerOfferStatus === null
   const isAcceptedOfferer = accepted && user && accepted.offerId && !l.isOwner && viewerOfferStatus === 'ACCEPTED'
+  // Which side the viewer is on (drives the per-side waiting copy).
+  const viewerSide = l.isOwner ? 'owner' : (isAcceptedOfferer ? 'offerer' : null)
 
   return (
     <div className="page">
@@ -123,8 +146,8 @@ export default function BarterDetail() {
                 : (l.status === 'AGREED' ? 'Trade agreed — handover in progress' : null)
             } />
 
-          {listingBanner(l) && (
-            <div className="alert alert--outline" role="status">{listingBanner(l)}</div>
+          {listingBanner(l, accepted, viewerSide) && (
+            <div className="alert alert--outline" role="status">{listingBanner(l, accepted, viewerSide)}</div>
           )}
 
           {l.photoUrls?.length > 0 && (
@@ -225,12 +248,19 @@ export default function BarterDetail() {
           {accepted && (l.status === 'AGREED' || l.status === 'COMPLETED') && (() => {
             const ownerDone = !!accepted.ownerConfirmedAt
             const offererDone = !!accepted.offererConfirmedAt
-            // Per-side waiting message: shown only when one side has confirmed
-            // and we are waiting on the other (UC-14 step 7).
+            // Per-side waiting copy — the viewer needs to know whether THEY still
+            // need to act, or whether they're waiting on the other party.
             let waitingMsg = null
             if (l.status === 'AGREED') {
-              if (ownerDone && !offererDone) waitingMsg = 'Waiting for other party confirmation'
-              else if (!ownerDone && offererDone) waitingMsg = 'Waiting for other party confirmation'
+              if (viewerSide === 'owner') {
+                if (!ownerDone && offererDone) waitingMsg = 'The other party has confirmed. Waiting for your confirmation'
+                else if (ownerDone && !offererDone) waitingMsg = 'You confirmed. Waiting for the other party’s confirmation'
+              } else if (viewerSide === 'offerer') {
+                if (!offererDone && ownerDone) waitingMsg = 'The other party has confirmed. Waiting for your confirmation'
+                else if (offererDone && !ownerDone) waitingMsg = 'You confirmed. Waiting for the other party’s confirmation'
+              } else if (ownerDone || offererDone) {
+                waitingMsg = 'One party has confirmed; waiting for the other'
+              }
             }
             return (
             <section className="form-card">

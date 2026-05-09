@@ -9,5 +9,9 @@ public enum ItemCategory {
     KEYS,
     BAGS,
     WATER_BOTTLE,
+    STATIONERY,
+    WALLET,
+    JEWELRY,
+    EYEWEAR,
     OTHER
 }

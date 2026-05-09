@@ -41,8 +41,8 @@ export default function AdminAnalytics() {
       return { from: start.toISOString(), to: endOfToday.toISOString() }
     }
     if (r === 'custom') {
-      const f = parseDDMMYYYY(from)
-      const t = parseDDMMYYYY(to)
+      const f = parseISODate(from)
+      const t = parseISODate(to)
       const tEnd = t ? new Date(t.getFullYear(), t.getMonth(), t.getDate(), 23, 59, 59) : null
       return {
         from: f ? f.toISOString() : null,
@@ -73,29 +73,29 @@ export default function AdminAnalytics() {
 
   function applyCustom(e) {
     e.preventDefault()
-    // Validate custom dates before calling the API; otherwise an invalid date
-    // (e.g. 99-99-9999) silently produces a null range and the user sees no feedback.
-    const f = parseDDMMYYYY(from)
-    const t = parseDDMMYYYY(to)
-    if (from && !f) {
-      setErr(`"From" date is invalid. Use DD-MM-YYYY (e.g. 01-05-2026).`)
-      return
-    }
-    if (to && !t) {
-      setErr(`"To" date is invalid. Use DD-MM-YYYY (e.g. 01-05-2026).`)
+    // The native date picker already enforces min/max + format, but we still guard
+    // against (a) the user clearing both inputs and (b) inverted ranges.
+    const f = parseISODate(from)
+    const t = parseISODate(to)
+    if (!from && !to) {
+      setErr('Pick at least one date, or choose a preset range above.')
       return
     }
     if (f && t && t.getTime() < f.getTime()) {
       setErr(`"To" date can't be before "From" date.`)
       return
     }
-    if (!from && !to) {
-      setErr('Enter at least one date, or pick a preset range above.')
-      return
-    }
     setErr(null)
     load()
   }
+
+  // YYYY-MM-DD bounds for the native picker — same window the report-date input uses.
+  const minDate = '1992-01-01'
+  const maxDate = (() => {
+    const d = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  })()
 
   const rangeLabels = {
     all: 'All-time totals',
@@ -166,16 +166,16 @@ export default function AdminAnalytics() {
               {range === 'custom' && (
                 <form onSubmit={applyCustom} className="cluster" style={{ gap: 'var(--s-3)', alignItems: 'flex-end' }}>
                   <div className="field">
-                    <label className="small muted">From (DD-MM-YYYY)</label>
-                    <input type="text" inputMode="numeric" className="input input--plain-date"
-                      placeholder="DD-MM-YYYY" maxLength={10} value={from}
-                      onChange={(e) => setFrom(formatDate(e.target.value))} />
+                    <label className="small muted">From</label>
+                    <input type="date" className="input"
+                      min={minDate} max={maxDate}
+                      value={from} onChange={(e) => setFrom(e.target.value)} />
                   </div>
                   <div className="field">
-                    <label className="small muted">To (DD-MM-YYYY)</label>
-                    <input type="text" inputMode="numeric" className="input input--plain-date"
-                      placeholder="DD-MM-YYYY" maxLength={10} value={to}
-                      onChange={(e) => setTo(formatDate(e.target.value))} />
+                    <label className="small muted">To</label>
+                    <input type="date" className="input"
+                      min={from || minDate} max={maxDate}
+                      value={to} onChange={(e) => setTo(e.target.value)} />
                   </div>
                   <button type="submit" className="btn btn--sm">Apply</button>
                 </form>
@@ -270,19 +270,12 @@ export default function AdminAnalytics() {
   )
 }
 
-function formatDate(raw) {
-  // Keep only digits; auto-insert dashes as user types: DD-MM-YYYY.
-  const digits = raw.replace(/\D/g, '').slice(0, 8)
-  if (digits.length <= 2) return digits
-  if (digits.length <= 4) return `${digits.slice(0, 2)}-${digits.slice(2)}`
-  return `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`
-}
-
-function parseDDMMYYYY(s) {
+// Parse the native date input value (YYYY-MM-DD) → Date in local time.
+function parseISODate(s) {
   if (!s) return null
-  const m = s.match(/^(\d{2})-(\d{2})-(\d{4})$/)
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
   if (!m) return null
-  const [_, dd, mm, yyyy] = m
+  const [_, yyyy, mm, dd] = m
   const date = new Date(Number(yyyy), Number(mm) - 1, Number(dd))
   return isNaN(date.getTime()) ? null : date
 }
@@ -297,31 +290,56 @@ function StatCard({ label, value }) {
 }
 
 function TimeSeries({ series }) {
-  const months = Object.keys(series || {}).sort()
-  if (months.length === 0) {
+  const buckets = Object.keys(series || {}).sort()
+  if (buckets.length === 0) {
     return <p className="muted small" style={{ marginTop: 8 }}>No data in this range yet.</p>
   }
-  // recharts wants an array of points; we build [{month, Lost, Found}, ...].
-  const data = months.map((m) => ({
-    month: m,
-    Lost: series[m]?.LOST || 0,
-    Found: series[m]?.FOUND || 0,
+  // Backend may bucket daily ("YYYY-MM-DD") or monthly ("YYYY-MM") depending on the
+  // picked range. The label format follows the bucket length.
+  const isDaily = buckets[0].length === 10
+  const data = buckets.map((b) => ({
+    bucket: b,
+    label: prettyBucket(b, isDaily),
+    Lost: series[b]?.LOST || 0,
+    Found: series[b]?.FOUND || 0,
   }))
+  // Long ranges get sparser tick labels so the X-axis doesn't overlap.
+  const tickInterval = isDaily && data.length > 14
+    ? Math.ceil(data.length / 7)
+    : 0
+
   return (
-    <div style={{ width: '100%', height: 300, marginTop: 12 }}>
+    <div style={{ width: '100%', height: 320, marginTop: 12 }}>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 10, right: 24, left: 0, bottom: 8 }}>
+        <LineChart data={data} margin={{ top: 10, right: 24, left: 0, bottom: 16 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#efeae0" />
-          <XAxis dataKey="month" stroke="#7d756a" tick={{ fontSize: 12 }} />
+          <XAxis dataKey="label" stroke="#7d756a" tick={{ fontSize: 12 }}
+            interval={tickInterval} angle={isDaily && data.length > 8 ? -25 : 0}
+            textAnchor={isDaily && data.length > 8 ? 'end' : 'middle'} height={isDaily ? 50 : 30} />
           <YAxis allowDecimals={false} stroke="#7d756a" tick={{ fontSize: 12 }} />
-          <Tooltip />
+          <Tooltip
+            formatter={(value, name) => [value, name]}
+            labelFormatter={(label) => label}
+            contentStyle={{ background: '#fff', border: '1px solid #efeae0', fontSize: 12 }} />
           <Legend />
-          <Line type="monotone" dataKey="Lost"  stroke="#0a0a0a" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-          <Line type="monotone" dataKey="Found" stroke="#7d756a" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+          <Line type="monotone" dataKey="Lost"  stroke="#0a0a0a" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 6 }} />
+          <Line type="monotone" dataKey="Found" stroke="#7d756a" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 6 }} />
         </LineChart>
       </ResponsiveContainer>
     </div>
   )
+}
+
+// "2026-05-09" → "9 May", "2026-05" → "May 2026"
+function prettyBucket(b, isDaily) {
+  if (isDaily) {
+    const [y, m, d] = b.split('-')
+    const dt = new Date(Number(y), Number(m) - 1, Number(d))
+    return dt.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+  }
+  const [y, m] = b.split('-')
+  const dt = new Date(Number(y), Number(m) - 1, 1)
+  return dt.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
 }
 
 // UC-21 9: Claims chart should show Created vs Accepted vs Rejected — not Withdrawn.

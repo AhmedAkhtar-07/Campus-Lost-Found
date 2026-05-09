@@ -498,14 +498,13 @@ public class AdminService {
                 java.util.LinkedHashMap::new
             ));
 
-        // UC-21 stat #1: month-bucketed reports by type, ordered ascending.
-        java.time.format.DateTimeFormatter monthFmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM");
-        Map<String, Map<String, Long>> reportsOverTime = reports.stream()
-            .collect(Collectors.groupingBy(
-                r -> java.time.LocalDate.ofInstant(r.getCreatedAt(), java.time.ZoneId.systemDefault()).format(monthFmt),
-                java.util.TreeMap::new,
-                Collectors.groupingBy(r -> r.getType().name(), Collectors.counting())
-            ));
+        // UC-21 stat #1: time-bucketed reports by type, ordered ascending.
+        // Granularity follows the picked range so short windows (e.g. "Last 7 days")
+        // produce daily points instead of one big month bucket; longer windows
+        // (year / all-time / wide custom) stay monthly. Gaps are filled with 0s
+        // so the line chart looks continuous across the picked range.
+        Map<String, Map<String, Long>> reportsOverTime =
+            buildReportsOverTime(reports, from, to);
 
         List<ClaimRequest> claims = claimRepo.findAll().stream()
             .filter(c -> inRange.test(c.getCreatedAt())).toList();
@@ -536,5 +535,70 @@ public class AdminService {
             auctions.size(), auctionsByStatus, revenue,
             barters.size(), bartersByStatus
         );
+    }
+
+    /**
+     * Build the time-series for the Lost-vs-Found chart with adaptive bucketing
+     * (daily for ≤ 31-day windows, monthly otherwise) and gap-filled buckets so
+     * the chart shows a continuous timeline across the picked range.
+     */
+    private Map<String, Map<String, Long>> buildReportsOverTime(
+        List<LostFoundReport> reports, java.time.Instant from, java.time.Instant to
+    ) {
+        java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        java.time.LocalDate startDate;
+        java.time.LocalDate endDate;
+        if (from != null) {
+            startDate = from.atZone(zone).toLocalDate();
+        } else {
+            startDate = reports.stream()
+                .map(r -> r.getCreatedAt().atZone(zone).toLocalDate())
+                .min(java.time.LocalDate::compareTo)
+                .orElse(java.time.LocalDate.now(zone));
+        }
+        if (to != null) {
+            endDate = to.atZone(zone).toLocalDate();
+        } else {
+            java.time.LocalDate latest = reports.stream()
+                .map(r -> r.getCreatedAt().atZone(zone).toLocalDate())
+                .max(java.time.LocalDate::compareTo)
+                .orElse(java.time.LocalDate.now(zone));
+            // Always extend to today so charts feel "live" rather than ending on the last data point.
+            java.time.LocalDate today = java.time.LocalDate.now(zone);
+            endDate = latest.isAfter(today) ? latest : today;
+        }
+        if (endDate.isBefore(startDate)) endDate = startDate;
+
+        long span = java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate);
+        boolean daily = span <= 31;
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern(
+            daily ? "yyyy-MM-dd" : "yyyy-MM");
+
+        // Pre-seed every bucket between start and end so the line chart has no gaps.
+        java.util.LinkedHashMap<String, Map<String, Long>> out = new java.util.LinkedHashMap<>();
+        java.time.LocalDate cursor = startDate;
+        while (!cursor.isAfter(endDate)) {
+            String key = cursor.format(fmt);
+            out.computeIfAbsent(key, k -> {
+                Map<String, Long> m = new java.util.HashMap<>();
+                m.put("LOST", 0L);
+                m.put("FOUND", 0L);
+                return m;
+            });
+            cursor = daily ? cursor.plusDays(1) : cursor.plusMonths(1).withDayOfMonth(1);
+        }
+        // Bucket the actual reports.
+        for (LostFoundReport r : reports) {
+            java.time.LocalDate d = r.getCreatedAt().atZone(zone).toLocalDate();
+            String key = (daily ? d : d.withDayOfMonth(1)).format(fmt);
+            Map<String, Long> bucket = out.computeIfAbsent(key, k -> {
+                Map<String, Long> m = new java.util.HashMap<>();
+                m.put("LOST", 0L);
+                m.put("FOUND", 0L);
+                return m;
+            });
+            bucket.merge(r.getType().name(), 1L, Long::sum);
+        }
+        return out;
     }
 }
