@@ -12,4 +12,6 @@ export const authApi = {
     client.post('/auth/verify-reset-code', { email, code }).then((r) => r.data),
   resetPassword: (email, code, newPassword) =>
     client.post('/auth/reset-password', { email, code, newPassword }).then((r) => r.data),
+  google: (idToken) =>
+    client.post('/auth/google', { idToken }).then((r) => r.data),
 }

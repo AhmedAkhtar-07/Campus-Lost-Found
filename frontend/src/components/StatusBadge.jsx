@@ -30,7 +30,8 @@ const TONE = {
 const LABEL = {
   CLAIMED: 'Claim accepted',
   AWAITING_RECEIPT: 'Awaiting receipt',
-  RETURNED: 'Completed',
+  // Lost/Found terminal state → "Returned" (the item is back with its owner).
+  RETURNED: 'Returned',
   IN_AUCTION: 'In auction',
   AGREED: 'Trade agreed',
   COMPLETED: 'Completed',
@@ -41,9 +42,12 @@ const LABEL = {
   PAID: 'Awaiting handover',
 }
 
-// Per-context overrides. Barter listings call ACTIVE "Open" and AGREED "Accepted" per spec.
+// Per-context overrides for places where the same enum means a different thing.
+//   barter:  ACTIVE = open for offers, AGREED = offer accepted, exchange in progress.
+//   auction: COMPLETED = item handed over to the winner → "Returned" reads better.
 const LABEL_BY_KIND = {
-  barter: { ACTIVE: 'Open', AGREED: 'Accepted' },
+  barter:  { ACTIVE: 'Open', AGREED: 'Accepted' },
+  auction: { COMPLETED: 'Returned' },
 }
 
 export default function StatusBadge({ value, label, kind }) {

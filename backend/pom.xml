@@ -78,6 +78,12 @@
 			<artifactId>stripe-java</artifactId>
 			<version>26.10.0</version>
 		</dependency>
+		<!-- Google ID-token verification (UC-01-ext: Sign in with Google) -->
+		<dependency>
+			<groupId>com.google.api-client</groupId>
+			<artifactId>google-api-client</artifactId>
+			<version>2.7.0</version>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>

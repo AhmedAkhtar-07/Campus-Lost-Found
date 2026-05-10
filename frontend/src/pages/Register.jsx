@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import PasswordInput from '../components/PasswordInput'
+import GoogleSignInButton from '../components/GoogleSignInButton'
 
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/
 
@@ -81,6 +82,12 @@ export default function Register() {
             </div>
 
             <div className="stack">
+              <GoogleSignInButton onSuccess={() => navigate('/', { replace: true })} />
+              {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+                <div className="auth-divider">
+                  <span>or sign up with email</span>
+                </div>
+              )}
               <div className="field">
                 <label htmlFor="name" className="sr-only">Full name</label>
                 <input

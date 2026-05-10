@@ -185,7 +185,8 @@ export default function AuctionDetail() {
               <div className="payment-deadline-banner" style={{
                 border: '3px solid var(--color-ink)',
                 padding: 'var(--s-4)',
-                background: t.urgent ? '#fff4e5' : '#fff',
+                background: '#fff',
+                color: 'var(--color-ink)',
                 boxShadow: '6px 6px 0 var(--color-ink)',
               }}>
                 <div className="cluster" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--s-3)' }}>
@@ -210,7 +211,7 @@ export default function AuctionDetail() {
 
           <div className="stack-sm">
             <div className="cluster">
-              <StatusBadge value={a.status} />
+              <StatusBadge value={a.status} kind="auction" />
               {a.status === 'LIVE' && (
                 <span className="badge badge--muted">{timeLeft(a.endsAt)}</span>
               )}
@@ -264,7 +265,7 @@ export default function AuctionDetail() {
                       : `Current bid PKR ${a.currentBid}${a.currentBidderName ? ` (by ${a.currentBidderName})` : ''}. Next bid must be at least PKR ${minBid}.`}
                   </p>
                   <button className="btn btn--pill btn--sm" onClick={() => setBidOpen(true)}>
-                    Place Bid
+                    Place Bid — PKR {minBid}
                   </button>
                   {a.isCurrentHighBidder && (
                     <p className="small muted" style={{ marginTop: 8 }}>You're the current high bidder.</p>
@@ -289,7 +290,7 @@ export default function AuctionDetail() {
                   )}
                   <div className="cluster">
                     <button type="submit" className="btn btn--pill btn--sm" disabled={busy}>
-                      {busy ? 'Placing…' : 'Place Bid'}
+                      {busy ? 'Placing…' : `Place Bid — PKR ${bidAmount || minBid}`}
                     </button>
                     <button type="button" className="btn btn--ghost btn--sm" disabled={busy}
                       onClick={() => { setBidOpen(false); setBidError(null) }}>
@@ -366,36 +367,53 @@ export default function AuctionDetail() {
             </section>
           )}
 
-          {/* Handover confirmation */}
-          {(a.status === 'PAID' || a.status === 'COMPLETED') && (a.isFinder || a.isWinner) && (
-            <section className="form-card">
-              <span className="eyebrow">
-                {a.status === 'COMPLETED' ? 'Auction completed' : 'Confirm handover'}
-              </span>
-              <p className="muted small" style={{ marginTop: 8, marginBottom: 12 }}>
-                {a.status === 'COMPLETED'
-                  ? 'Both parties confirmed the exchange.'
-                  : 'Once you and the other party meet up and exchange the item, both must confirm here.'}
-              </p>
-              <div className="cluster">
-                <span className="small muted">
-                  Finder: {a.finderConfirmedAt ? '✓' : '—'} · Winner: {a.winnerConfirmedAt ? '✓' : '—'}
+          {/* Handover confirmation — viewer-aware copy mirrors barter UX. */}
+          {(a.status === 'PAID' || a.status === 'COMPLETED') && (a.isFinder || a.isWinner) && (() => {
+            const finderDone = !!a.finderConfirmedAt
+            const winnerDone = !!a.winnerConfirmedAt
+            let waitingMsg = null
+            if (a.status === 'PAID') {
+              if (a.isFinder) {
+                if (!finderDone && winnerDone) waitingMsg = 'The winner has confirmed receipt. Waiting for your confirmation'
+                else if (finderDone && !winnerDone) waitingMsg = 'You confirmed handover. Waiting for the winner to confirm receipt'
+              } else if (a.isWinner) {
+                if (!winnerDone && finderDone) waitingMsg = 'The finder has confirmed handover. Waiting for your confirmation'
+                else if (winnerDone && !finderDone) waitingMsg = 'You confirmed receipt. Waiting for the finder to confirm handover'
+              }
+            }
+            return (
+              <section className="form-card">
+                <span className="eyebrow">
+                  {a.status === 'COMPLETED' ? 'Auction completed' : 'Confirm handover'}
                 </span>
-              </div>
-              {a.status === 'PAID' && a.isFinder && !a.finderConfirmedAt && (
-                <button className="btn btn--pill btn--sm" style={{ marginTop: 12 }}
-                  disabled={busy} onClick={confirmHandover}>
-                  Mark as Sold / Handed Over
-                </button>
-              )}
-              {a.status === 'PAID' && a.isWinner && !a.winnerConfirmedAt && (
-                <button className="btn btn--pill btn--sm" style={{ marginTop: 12 }}
-                  disabled={busy} onClick={confirmHandover}>
-                  Confirm Received
-                </button>
-              )}
-            </section>
-          )}
+                <p className="muted small" style={{ marginTop: 8, marginBottom: 12 }}>
+                  {a.status === 'COMPLETED'
+                    ? 'Both parties confirmed the exchange.'
+                    : waitingMsg
+                      ? waitingMsg + '.'
+                      : 'Once you and the other party meet up and exchange the item, both must confirm here.'}
+                </p>
+                <div className="cluster">
+                  <span className="small muted">
+                    Finder: <strong>{finderDone ? 'Confirmed' : 'Not Confirmed'}</strong> ·
+                    Winner: <strong>{winnerDone ? 'Confirmed' : 'Not Confirmed'}</strong>
+                  </span>
+                </div>
+                {a.status === 'PAID' && a.isFinder && !finderDone && (
+                  <button className="btn btn--pill btn--sm" style={{ marginTop: 12 }}
+                    disabled={busy} onClick={confirmHandover}>
+                    Mark as Sold / Handed Over
+                  </button>
+                )}
+                {a.status === 'PAID' && a.isWinner && !winnerDone && (
+                  <button className="btn btn--pill btn--sm" style={{ marginTop: 12 }}
+                    disabled={busy} onClick={confirmHandover}>
+                    Confirm Received
+                  </button>
+                )}
+              </section>
+            )
+          })()}
 
           {/* Finder cancel — only if no bids have been placed */}
           {a.isFinder && (a.status === 'LIVE' || a.status === 'ENDED')

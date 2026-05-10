@@ -62,6 +62,13 @@ export function AuthProvider({ children }) {
     return res.user
   }
 
+  async function loginWithGoogle(idToken) {
+    const res = await authApi.google(idToken)
+    setToken(res.accessToken)
+    setUser(res.user)
+    return res.user
+  }
+
   async function logout() {
     try { await authApi.logout() } catch { /* ignore */ }
     setToken(null)
@@ -75,7 +82,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile }}>
+    <AuthContext.Provider value={{ user, loading, login, register, loginWithGoogle, logout, updateProfile }}>
       {children}
     </AuthContext.Provider>
   )

@@ -40,6 +40,13 @@ public class AuthController {
         return ResponseEntity.ok(authService.login(request));
     }
 
+    // UC-01-ext: Sign in with Google. Body: { "idToken": "<google-id-token>" }
+    @PostMapping("/google")
+    public ResponseEntity<AuthResponse> google(@RequestBody Map<String, String> body) {
+        String idToken = body == null ? null : body.get("idToken");
+        return ResponseEntity.ok(authService.googleLogin(idToken));
+    }
+
     // UC-01c: Logout — stateless JWT, client discards token; endpoint exists for auditability
     @PostMapping("/logout")
     public ResponseEntity<Map<String, String>> logout() {

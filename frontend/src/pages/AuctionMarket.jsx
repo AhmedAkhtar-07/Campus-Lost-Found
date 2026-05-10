@@ -60,7 +60,7 @@ export default function AuctionMarket() {
                   )}
                   <div className="report-card__body">
                     <div className="cluster" style={{ gap: 8 }}>
-                      <StatusBadge value={a.status} />
+                      <StatusBadge value={a.status} kind="auction" />
                       {timeLabel(a.endsAt, a.status) && (
                         <span className="badge badge--muted">{timeLabel(a.endsAt, a.status)}</span>
                       )}

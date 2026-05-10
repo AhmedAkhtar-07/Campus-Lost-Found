@@ -49,7 +49,7 @@ export default function MyAuctions() {
                   )}
                   <div className="claim-row__body">
                     <div className="cluster" style={{ gap: 8 }}>
-                      <StatusBadge value={a.status} />
+                      <StatusBadge value={a.status} kind="auction" />
                       <span className="small muted">{new Date(a.startsAt).toLocaleDateString()}</span>
                     </div>
                     <p className="claim-row__title">{a.reportTitle}</p>

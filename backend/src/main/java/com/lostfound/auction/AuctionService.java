@@ -40,9 +40,9 @@ public class AuctionService {
     // Revert to AUCTION_ELIGIBILITY_DAYS-based check before submission.
     public static final java.time.Duration AUCTION_ELIGIBILITY_AGE = java.time.Duration.ofMinutes(1);
     /** UC-17: winner has this long to pay before forfeiture. */
-    // TEMP TESTING: shortened from 48 hours to 10 minutes so the team can demo
-    // the payment-expiry / forfeit path. Revert to ofHours(48) before submission.
-    public static final java.time.Duration PAYMENT_WINDOW = java.time.Duration.ofMinutes(10);
+    // TEMP TESTING: shortened to 1 minute so the team can quickly observe the
+    // payment-expiry / forfeit path. Revert to ofHours(48) before submission.
+    public static final java.time.Duration PAYMENT_WINDOW = java.time.Duration.ofMinutes(1);
 
     private final AuctionRepository auctionRepo;
     private final BidRepository bidRepo;
@@ -151,21 +151,26 @@ public class AuctionService {
     @Transactional
     public Page<AuctionSummary> browse(int page, int size) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
-        // UC-16 step 2: show Live AND Ended auctions. Order LIVE first (by endsAt asc), then ENDED (newest first).
+        // UC-16 step 2: show Live + every "ended" state (ENDED awaiting payment,
+        // PAID awaiting handover, fully COMPLETED). Only CANCELLED is hidden so
+        // the auction tab keeps a record of finished auctions instead of having
+        // them disappear when they transition past ENDED.
         Specification<Auction> spec = (root, cq, cb) -> {
-            // Sort LIVE before ENDED, then by endsAt
+            // Sort LIVE first, then everything else; within each, by endsAt ascending.
             jakarta.persistence.criteria.Expression<Object> statusOrder = cb.selectCase()
                 .when(cb.equal(root.get("status"), AuctionStatus.LIVE), 0)
                 .otherwise(1);
-            cq.orderBy(cb.asc(statusOrder), cb.asc(root.get("endsAt")));
+            cq.orderBy(cb.asc(statusOrder), cb.desc(root.get("endsAt")));
             // UC-20: hide auctions whose finder has been blocked.
             jakarta.persistence.criteria.Predicate notBlocked = cb.equal(
                 root.get("finder").get("accountStatus"), com.lostfound.auth.AccountStatus.ACTIVE);
-            jakarta.persistence.criteria.Predicate liveOrEnded = cb.or(
-                cb.equal(root.get("status"), AuctionStatus.LIVE),
-                cb.equal(root.get("status"), AuctionStatus.ENDED)
+            jakarta.persistence.criteria.Predicate visibleStatus = root.get("status").in(
+                AuctionStatus.LIVE,
+                AuctionStatus.ENDED,
+                AuctionStatus.PAID,
+                AuctionStatus.COMPLETED
             );
-            return cb.and(notBlocked, liveOrEnded);
+            return cb.and(notBlocked, visibleStatus);
         };
         Page<Auction> page1 = auctionRepo.findAll(spec, pageable);
         Instant now = Instant.now();
@@ -309,7 +314,7 @@ public class AuctionService {
                 a.getWinner(),
                 NotificationType.AUCTION_WON,
                 "You won the auction for \"" + a.getFoundReport().getTitle() + "\"",
-                "Pay PKR " + a.getFinalPrice() + " within 10 minutes to claim it.",
+                "Pay PKR " + a.getFinalPrice() + " within 1 minute to claim it.",
                 "/auctions/" + a.getId()
             );
             notifications.notify(
@@ -350,7 +355,7 @@ public class AuctionService {
             forfeited,
             NotificationType.AUCTION_FORFEITED,
             "Your win on \"" + a.getFoundReport().getTitle() + "\" was forfeited",
-            "Payment window of 10 minutes expired without payment.",
+            "Payment window of 1 minute expired without payment.",
             "/auctions/" + a.getId()
         );
 
@@ -379,7 +384,7 @@ public class AuctionService {
                 next.getBidder(),
                 NotificationType.AUCTION_WON,
                 "You won the auction for \"" + a.getFoundReport().getTitle() + "\"",
-                "The previous winner forfeited. Pay PKR " + next.getAmount() + " within 10 minutes to claim it.",
+                "The previous winner forfeited. Pay PKR " + next.getAmount() + " within 1 minute to claim it.",
                 "/auctions/" + a.getId()
             );
             notifications.notify(

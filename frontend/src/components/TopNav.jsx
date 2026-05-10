@@ -22,7 +22,7 @@ export default function TopNav() {
           {!isAdmin && <NavLink to="/me/auctions" className={navClass}>My auctions</NavLink>}
           {!isAdmin && <NavLink to="/me/activity" className={navClass}>My Activity</NavLink>}
           {isAdmin && <NavLink to="/admin/moderation" className={navClass}>Content Moderation</NavLink>}
-          {isAdmin && <NavLink to="/admin/users" className={navClass}>Users</NavLink>}
+          {isAdmin && <NavLink to="/admin/users" className={navClass}>User Management</NavLink>}
           {isAdmin && <NavLink to="/admin/analytics" className={navClass}>Analytics</NavLink>}
           {isAdmin && <NavLink to="/admin/audit" className={navClass}>Audit log</NavLink>}
         </nav>
