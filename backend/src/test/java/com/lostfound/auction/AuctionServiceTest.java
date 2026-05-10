@@ -49,6 +49,7 @@ class AuctionServiceTest {
     @Mock ClaimRequestRepository claimRepo;
     @Mock StripeService stripe;
     @Mock NotificationService notifications;
+    @Mock PaymentAuditService paymentAudit;
 
     AuctionService service;
 
@@ -59,7 +60,7 @@ class AuctionServiceTest {
 
     @BeforeEach
     void setup() {
-        service = new AuctionService(auctionRepo, bidRepo, paymentRepo, reportRepo, claimRepo, stripe, notifications);
+        service = new AuctionService(auctionRepo, bidRepo, paymentRepo, reportRepo, claimRepo, stripe, notifications, paymentAudit);
         finder = userOf(1L, "finder@x.edu", "Finder");
         bidder1 = userOf(2L, "b1@x.edu", "Bidder1");
         bidder2 = userOf(3L, "b2@x.edu", "Bidder2");

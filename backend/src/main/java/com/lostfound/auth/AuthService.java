@@ -43,6 +43,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
+    private final LoginAuditService loginAudit;
     private final String googleClientId;
 
     public AuthService(
@@ -50,12 +51,14 @@ public class AuthService {
         PasswordEncoder passwordEncoder,
         JwtService jwtService,
         AuthenticationManager authenticationManager,
+        LoginAuditService loginAudit,
         @Value("${app.google.client-id:}") String googleClientId
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.authenticationManager = authenticationManager;
+        this.loginAudit = loginAudit;
         this.googleClientId = googleClientId;
     }
 
@@ -83,6 +86,7 @@ public class AuthService {
         AttemptState state = attempts.get(email);
         if (state != null && state.lockedUntil() != null && state.lockedUntil().isAfter(Instant.now())) {
             long secondsLeft = Duration.between(Instant.now(), state.lockedUntil()).getSeconds();
+            loginAudit.record(email, false, "lockout_active");
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
                 "Too many failed attempts. Try again in " + Math.max(1, secondsLeft) + " seconds.");
         }
@@ -92,9 +96,11 @@ public class AuthService {
                 new UsernamePasswordAuthenticationToken(email, request.password())
             );
         } catch (LockedException | DisabledException e) {
+            loginAudit.record(email, false, "blocked");
             throw new ApiException(HttpStatus.FORBIDDEN, "Account is blocked. Contact support.");
         } catch (BadCredentialsException e) {
             recordFailure(email);
+            loginAudit.record(email, false, "bad_credentials");
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
         }
 
@@ -104,6 +110,7 @@ public class AuthService {
         User user = userRepository.findByEmail(email)
             .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Invalid email or password."));
 
+        loginAudit.record(email, true, "ok");
         String token = jwtService.generate(user);
         return new AuthResponse(token, jwtService.getExpirationMs(), UserResponse.from(user));
     }
@@ -179,12 +186,14 @@ public class AuthService {
         }
 
         if (user.getAccountStatus() != AccountStatus.ACTIVE) {
+            loginAudit.record(email, false, "google_blocked");
             throw new ApiException(HttpStatus.FORBIDDEN, "Account is blocked. Contact support.");
         }
 
         // Successful login → clear any prior failure counter for this email (mirrors password login).
         attempts.remove(email);
 
+        loginAudit.record(email, true, "google_ok");
         String jwt = jwtService.generate(user);
         return new AuthResponse(jwt, jwtService.getExpirationMs(), UserResponse.from(user));
     }

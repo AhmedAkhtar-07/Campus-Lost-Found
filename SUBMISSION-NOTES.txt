@@ -1,0 +1,129 @@
+================================================================================
+Code folder layout — SE2004 submission, Team 5
+Campus Lost & Found Manager · Item Bartering & Auctioning
+================================================================================
+
+This folder contains EVERYTHING needed to compile and run the application
+end-to-end. There is no extra step beyond installing Docker + Node and
+running two commands. See Readme.txt at the root for step-by-step
+instructions.
+
+
+WHAT'S WHERE
+--------------------------------------------------------------------------------
+
+ backend/
+    Spring Boot 3.5 / Java 17 source.
+      - pom.xml                       Maven build descriptor.
+      - Dockerfile                    Builds the backend container image.
+      - src/main/java/                All Java source (REST controllers,
+                                      services, JPA entities, security).
+      - src/main/resources/
+          application.yml             App config (DB URL, JWT, Stripe, mail,
+                                      Google client ID, etc. — env-overridable).
+      - src/test/java/                JUnit/Mockito tests (46 in total).
+      - .env                          Local-only secrets (Gmail SMTP creds,
+                                      Google client ID).  *Gitignored.*
+
+ frontend/
+    React 19 / Vite 8 source.
+      - package.json / package-lock   npm dependencies.
+      - src/                          All React source (pages/, components/,
+                                      api/ wrappers, context/, etc.).
+      - index.html                    Vite entry HTML.
+      - .env                          Frontend env (VITE_GOOGLE_CLIENT_ID).
+
+ database/
+      - schema.sql                    Full DDL dump of all 18 tables (no data).
+                                      You DON'T have to apply this manually —
+                                      Hibernate creates the same schema
+                                      automatically on first boot via
+                                      ddl-auto:update. The file is kept here
+                                      as a reference / snapshot of the schema.
+
+ docker-compose.yml                   Boots MySQL + the backend in one command.
+
+ Readme.txt                           Build + run instructions.
+ SUBMISSION-NOTES.txt                 This file.
+
+
+HOW THE DATABASE GETS BUILT
+--------------------------------------------------------------------------------
+
+We DON'T use a hand-written schema script as the source of truth. Instead:
+
+ 1.  The 18 JPA entity classes (under backend/src/main/java) describe the
+     schema using @Entity / @Column / @Index annotations.
+
+ 2.  On boot, Spring Boot's setting `spring.jpa.hibernate.ddl-auto: update`
+     reads those annotations and creates / migrates tables in MySQL.
+
+ 3.  database/schema.sql is a *snapshot* of the resulting schema, exported
+     with mysqldump --no-data, kept here so anyone can see the structure
+     without booting the app.
+
+If you really want to apply schema.sql by hand against an empty MySQL
+database, you can. But the documented path is: `docker compose up -d`
+and let Hibernate do it.
+
+
+SEEDED DATA
+--------------------------------------------------------------------------------
+
+On first boot the backend automatically creates ONE admin account so you
+can log in immediately:
+
+  email:    admin@lostfound.local
+  password: admin123
+
+Source: backend/src/main/java/com/lostfound/auth/AdminSeeder.java
+        backend/src/main/resources/application.yml  (`app.admin.*` keys)
+
+Everything else (lost reports, found reports, barter listings, auctions,
+claims, bids, payments, notifications) is created by users at runtime.
+Sample data is NOT pre-loaded — the demo flow generates it live.
+
+
+THIRD-PARTY KEYS (TEST MODE)
+--------------------------------------------------------------------------------
+
+The submission ships with shared *test-mode* credentials baked into
+application.yml so the project boots out-of-the-box. None of these are
+production keys; nothing real is charged or exposed.
+
+  Stripe (test mode)        sk_test_… / pk_test_…  (live keys never go in code)
+  Gmail SMTP (managerlostfound@gmail.com via app password)  in backend/.env
+  Google OAuth Client ID    256921885634-…apps.googleusercontent.com
+
+To swap keys for your own values, drop them into backend/.env (which the
+docker container reads via env_file) — see Readme.txt for env names.
+
+
+IMAGES / UPLOADS
+--------------------------------------------------------------------------------
+
+User-uploaded photos (lost & found reports, barter listings, barter offers)
+are stored on disk inside a Docker named volume (`lostfound_uploads`)
+mounted at /app/uploads inside the backend container, and served back via
+GET /api/uploads/**.
+
+A fresh `docker compose up -d` starts the volume empty; nothing extra
+needs to be copied in.
+
+
+LOGS / AUDIT
+--------------------------------------------------------------------------------
+
+Three persistent log tables back the NFR-11 audit requirement:
+
+  moderation_log    every admin block / unblock / content removal
+                    (visible in-app at  /admin/audit)
+  login_audit_log   every login attempt — success / failure / lockout / blocked
+  payment_audit_log every payment status transition (PENDING → COMPLETED / FAILED / forfeit)
+
+The activity feed for the regular user lives at /me/activity.
+
+
+================================================================================
+END
+================================================================================

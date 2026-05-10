@@ -51,6 +51,7 @@ public class AuctionService {
     private final ClaimRequestRepository claimRepo;
     private final StripeService stripe;
     private final NotificationService notifications;
+    private final PaymentAuditService paymentAudit;
 
     public AuctionService(
         AuctionRepository auctionRepo,
@@ -59,7 +60,8 @@ public class AuctionService {
         LostFoundReportRepository reportRepo,
         ClaimRequestRepository claimRepo,
         StripeService stripe,
-        NotificationService notifications
+        NotificationService notifications,
+        PaymentAuditService paymentAudit
     ) {
         this.auctionRepo = auctionRepo;
         this.bidRepo = bidRepo;
@@ -68,6 +70,7 @@ public class AuctionService {
         this.claimRepo = claimRepo;
         this.stripe = stripe;
         this.notifications = notifications;
+        this.paymentAudit = paymentAudit;
     }
 
     // ========== UC-15: Start Auction ==========
@@ -379,7 +382,10 @@ public class AuctionService {
             // Clear any pending Payment for the forfeited winner
             paymentRepo.findByAuction_Id(a.getId())
                 .filter(p -> p.getStatus() != PaymentStatus.COMPLETED)
-                .ifPresent(paymentRepo::delete);
+                .ifPresent(p -> {
+                    paymentAudit.record(p, p.getStatus(), PaymentStatus.FAILED, "forfeit_window_expired");
+                    paymentRepo.delete(p);
+                });
             notifications.notify(
                 next.getBidder(),
                 NotificationType.AUCTION_WON,
@@ -401,7 +407,10 @@ public class AuctionService {
             a.setPaymentDeadline(null);
             paymentRepo.findByAuction_Id(a.getId())
                 .filter(p -> p.getStatus() != PaymentStatus.COMPLETED)
-                .ifPresent(paymentRepo::delete);
+                .ifPresent(p -> {
+                    paymentAudit.record(p, p.getStatus(), PaymentStatus.FAILED, "forfeit_no_remaining_bidders");
+                    paymentRepo.delete(p);
+                });
             notifications.notify(
                 a.getFinder(),
                 NotificationType.AUCTION_NO_BIDS,
@@ -440,6 +449,7 @@ public class AuctionService {
 
         // Upsert Payment row in PENDING state
         Payment p = paymentRepo.findByAuction_Id(a.getId()).orElseGet(Payment::new);
+        PaymentStatus prev = p.getId() == null ? null : p.getStatus();
         p.setAuction(a);
         p.setPayer(payer);
         p.setAmountPkr(pkr);
@@ -451,6 +461,8 @@ public class AuctionService {
             p.setTransactionRef("LF-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         }
         paymentRepo.save(p);
+        // NFR-11: persistent audit row — record the transition into PENDING.
+        paymentAudit.record(p, prev, PaymentStatus.PENDING, "intent_created");
 
         return new PaymentIntentResponse(
             pi.getClientSecret(),
@@ -479,7 +491,9 @@ public class AuctionService {
 
         PaymentIntent pi = stripe.retrievePaymentIntent(p.getStripePaymentIntentId());
         if (!"succeeded".equals(pi.getStatus())) {
+            PaymentStatus prevFail = p.getStatus();
             p.setStatus(PaymentStatus.FAILED);
+            paymentAudit.record(p, prevFail, PaymentStatus.FAILED, "stripe_status_" + pi.getStatus());
             // N7: tell the winner so the bell shows a record + retry link, not just a transient
             // toast. Helps if they close the tab between the failed attempt and the deadline.
             notifications.notify(
@@ -492,9 +506,11 @@ public class AuctionService {
             throw new ApiException(HttpStatus.PAYMENT_REQUIRED,
                 "Stripe says the payment is not succeeded (status: " + pi.getStatus() + ").");
         }
+        PaymentStatus prevOk = p.getStatus();
         p.setStatus(PaymentStatus.COMPLETED);
         p.setStripeChargeId(stripe.chargeIdOf(pi));
         p.setCompletedAt(Instant.now());
+        paymentAudit.record(p, prevOk, PaymentStatus.COMPLETED, "stripe_succeeded");
 
         a.setStatus(AuctionStatus.PAID);
 
