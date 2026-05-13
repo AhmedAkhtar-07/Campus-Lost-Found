@@ -3,6 +3,7 @@ package com.lostfound.claim.dto;
 import com.lostfound.claim.ClaimRequest;
 import com.lostfound.claim.ClaimStatus;
 import com.lostfound.claim.RejectReason;
+import com.lostfound.lostfound.ContactPreference;
 import com.lostfound.lostfound.ReportStatus;
 
 import java.time.Instant;
@@ -56,11 +57,11 @@ public record ClaimDetailResponse(
 
         ContactExchange contacts = null;
         if (c.getStatus() == ClaimStatus.ACCEPTED) {
-            contacts = new ContactExchange(
-                claimant.getEmail(),
-                owner.getEmail(),
-                report.getContactPhone()
-            );
+            // Honour the finder's contact preference: only expose channels they opted in to.
+            ContactPreference pref = report.getContactPreference();
+            String finderEmail = (pref == ContactPreference.EMAIL || pref == ContactPreference.BOTH) ? owner.getEmail() : null;
+            String finderPhone = (pref == ContactPreference.PHONE || pref == ContactPreference.BOTH) ? report.getContactPhone() : null;
+            contacts = new ContactExchange(claimant.getEmail(), finderEmail, finderPhone);
         }
 
         boolean accepted = c.getStatus() == ClaimStatus.ACCEPTED;

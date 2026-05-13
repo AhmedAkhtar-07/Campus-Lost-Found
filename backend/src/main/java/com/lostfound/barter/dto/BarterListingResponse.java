@@ -53,8 +53,10 @@ public record BarterListingResponse(
             l.getUpdatedAt(),
             isOwner,
             viewerOffer,
-            isOwner ? l.getOwner().getEmail() : null,
-            isOwner ? l.getContactPhone() : null
+            (isOwner && (l.getContactPreference() == ContactPreference.EMAIL || l.getContactPreference() == ContactPreference.BOTH))
+                ? l.getOwner().getEmail() : null,
+            (isOwner && (l.getContactPreference() == ContactPreference.PHONE || l.getContactPreference() == ContactPreference.BOTH))
+                ? l.getContactPhone() : null
         );
     }
 }

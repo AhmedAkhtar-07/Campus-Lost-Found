@@ -3,6 +3,7 @@ package com.lostfound.lostfound.dto;
 import com.lostfound.claim.ClaimRequest;
 import com.lostfound.claim.ClaimStatus;
 import com.lostfound.claim.RejectReason;
+import com.lostfound.lostfound.ContactPreference;
 import com.lostfound.lostfound.LostFoundReport;
 
 import java.time.Instant;
@@ -83,6 +84,16 @@ public record ReportDetailResponse(
         }
     }
 
+    /** Honour the report's contact preference — never leak a channel the owner opted out of. */
+    private static String emailIfPref(LostFoundReport r) {
+        ContactPreference p = r.getContactPreference();
+        return (p == ContactPreference.EMAIL || p == ContactPreference.BOTH) ? r.getOwner().getEmail() : null;
+    }
+    private static String phoneIfPref(LostFoundReport r) {
+        ContactPreference p = r.getContactPreference();
+        return (p == ContactPreference.PHONE || p == ContactPreference.BOTH) ? r.getContactPhone() : null;
+    }
+
     public static ReportDetailResponse forOwner(
         LostFoundReport r,
         List<ReportMatch> matches,
@@ -101,8 +112,8 @@ public record ReportDetailResponse(
             incomingClaims,
             canStartAuction,
             auctionId,
-            r.getOwner().getEmail(),
-            r.getContactPhone(),
+            emailIfPref(r),
+            phoneIfPref(r),
             acceptedClaim == null ? null : acceptedClaim.getFinderConfirmedAt() != null,
             acceptedClaim == null ? null : acceptedClaim.getClaimantConfirmedAt() != null,
             acceptedClaim == null ? null : acceptedClaim.getId()
@@ -129,8 +140,8 @@ public record ReportDetailResponse(
             List.of(),
             false,
             auctionId,
-            accepted ? r.getOwner().getEmail() : null,
-            accepted ? r.getContactPhone() : null,
+            accepted ? emailIfPref(r) : null,
+            accepted ? phoneIfPref(r) : null,
             viewerAcceptedClaim == null ? null : viewerAcceptedClaim.getFinderConfirmedAt() != null,
             viewerAcceptedClaim == null ? null : viewerAcceptedClaim.getClaimantConfirmedAt() != null,
             viewerAcceptedClaim == null ? null : viewerAcceptedClaim.getId()

@@ -7,6 +7,7 @@ import com.lostfound.auth.User;
 import com.lostfound.claim.ClaimRequest;
 import com.lostfound.claim.ClaimRequestRepository;
 import com.lostfound.claim.ClaimStatus;
+import com.lostfound.claim.RejectReason;
 import com.lostfound.common.ApiException;
 import com.lostfound.common.StorageService;
 import com.lostfound.lostfound.dto.PagedReports;
@@ -100,6 +101,16 @@ public class LostFoundService {
                     throw new ApiException(HttpStatus.BAD_REQUEST,
                         "Can only respond to LOST reports.");
                 }
+                // You can't respond to your own LOST report — that's just self-matching.
+                if (respondsTo.getOwner().getId().equals(owner.getId())) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "You can't respond to your own LOST report.");
+                }
+                // The LOST report must still be open; no point responding to a cancelled/expired/returned one.
+                if (respondsTo.getStatus() != ReportStatus.ACTIVE) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "That LOST report is no longer active.");
+                }
                 // Sanity: you can't have found the item BEFORE its owner reports they lost it.
                 if (request.itemDate().isBefore(respondsTo.getItemDate())) {
                     throw new ApiException(HttpStatus.BAD_REQUEST,
@@ -190,6 +201,11 @@ public class LostFoundService {
     @Transactional
     public ReportResponse removePhoto(Long id, String filename, User owner) {
         LostFoundReport r = mustOwn(id, owner);
+        // FOUND reports must have at least one photo so claim-time verification stays useful.
+        if (r.getType() == ReportType.FOUND && r.getPhotos().size() <= 1) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                "A FOUND report must have at least one photo. Add another photo before removing this one.");
+        }
         boolean removed = r.getPhotos().remove(filename);
         if (!removed) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Photo not found on this report.");
@@ -404,12 +420,16 @@ public class LostFoundService {
         validateTransition(previous, newStatus);
         r.setStatus(newStatus);
 
-        // Notify accepted claimant on cancellation while a handover was in progress.
+        // Notify accepted claimant on cancellation while a handover was in progress
+        // AND close out the open ACCEPTED claim row so it doesn't dangle on MyClaims.
         if ((previous == ReportStatus.CLAIMED || previous == ReportStatus.AWAITING_RECEIPT)
             && newStatus == ReportStatus.CANCELLED) {
             claimRepository
                 .findByFoundReport_IdAndStatus(r.getId(), ClaimStatus.ACCEPTED)
                 .stream().findFirst().ifPresent(accepted -> {
+                    accepted.setStatus(ClaimStatus.REJECTED);
+                    accepted.setRejectionReason(RejectReason.OTHER);
+                    accepted.setRespondedAt(java.time.Instant.now());
                     notifications.notify(accepted.getClaimant(),
                         NotificationType.REPORT_CANCELLED,
                         "Cancelled: \"" + r.getTitle() + "\"",

@@ -207,6 +207,9 @@ public class ClaimService {
         }
         report.setStatus(ReportStatus.CANCELLED);
         c.setRespondedAt(Instant.now());
+        // Close the claim so MyClaims doesn't keep it parked as ACCEPTED forever.
+        c.setStatus(ClaimStatus.REJECTED);
+        c.setRejectionReason(RejectReason.OTHER);
 
         notifications.notify(
             report.getOwner(),

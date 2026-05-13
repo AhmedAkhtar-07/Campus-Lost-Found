@@ -3,6 +3,7 @@ package com.lostfound.barter.dto;
 import com.lostfound.barter.BarterOffer;
 import com.lostfound.barter.BarterOfferStatus;
 import com.lostfound.barter.BarterRejectReason;
+import com.lostfound.lostfound.ContactPreference;
 import com.lostfound.lostfound.ItemCategory;
 
 import java.time.Instant;
@@ -40,11 +41,11 @@ public record BarterOfferResponse(
 
         ContactExchange contacts = null;
         if (o.getStatus() == BarterOfferStatus.ACCEPTED) {
-            contacts = new ContactExchange(
-                o.getOfferer().getEmail(),
-                o.getListing().getOwner().getEmail(),
-                o.getListing().getContactPhone()
-            );
+            // Honour the listing-owner's contact preference; only expose channels they opted in to.
+            ContactPreference pref = o.getListing().getContactPreference();
+            String ownerEmail = (pref == ContactPreference.EMAIL || pref == ContactPreference.BOTH) ? o.getListing().getOwner().getEmail() : null;
+            String ownerPhone = (pref == ContactPreference.PHONE || pref == ContactPreference.BOTH) ? o.getListing().getContactPhone() : null;
+            contacts = new ContactExchange(o.getOfferer().getEmail(), ownerEmail, ownerPhone);
         }
 
         return new BarterOfferResponse(

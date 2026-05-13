@@ -127,7 +127,21 @@ export default function ReportEdit() {
         <div className="stack-lg">
           <div className="stack-sm">
             <span className="eyebrow">Edit report</span>
-            <h1 className="display" style={{ fontSize: 'var(--fs-xl)' }}>{form.title}</h1>
+            <h1 className="display" style={{ fontSize: 'var(--fs-xl)' }}>
+              {form.title}
+              <span style={{
+                marginLeft: 12,
+                fontSize: 12,
+                fontWeight: 600,
+                letterSpacing: '0.04em',
+                padding: '4px 10px',
+                borderRadius: 999,
+                background: isFound ? '#e8f5e9' : '#fff3e0',
+                color: isFound ? '#1b5e20' : '#b35900',
+                verticalAlign: 'middle',
+              }}>{form.type}</span>
+            </h1>
+            <p className="muted small" style={{ marginTop: 4 }}>Type is fixed once a report is created.</p>
           </div>
 
           <form onSubmit={onSubmit} className="form-card">

@@ -140,22 +140,24 @@ export default function ReportNew() {
             </div>
           )}
 
-          <div className="type-toggle">
-            <button
-              type="button"
-              className={`type-toggle__btn ${form.type === 'LOST' ? 'type-toggle__btn--active' : ''}`}
-              onClick={() => set('type', 'LOST')}
-            >
-              I lost something
-            </button>
-            <button
-              type="button"
-              className={`type-toggle__btn ${form.type === 'FOUND' ? 'type-toggle__btn--active' : ''}`}
-              onClick={() => set('type', 'FOUND')}
-            >
-              I found something
-            </button>
-          </div>
+          {!respondingTo && (
+            <div className="type-toggle">
+              <button
+                type="button"
+                className={`type-toggle__btn ${form.type === 'LOST' ? 'type-toggle__btn--active' : ''}`}
+                onClick={() => set('type', 'LOST')}
+              >
+                I lost something
+              </button>
+              <button
+                type="button"
+                className={`type-toggle__btn ${form.type === 'FOUND' ? 'type-toggle__btn--active' : ''}`}
+                onClick={() => set('type', 'FOUND')}
+              >
+                I found something
+              </button>
+            </div>
+          )}
 
           <form onSubmit={onSubmit} className="form-card">
             <div className="form-grid">

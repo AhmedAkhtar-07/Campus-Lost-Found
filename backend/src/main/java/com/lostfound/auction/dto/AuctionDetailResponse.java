@@ -6,6 +6,7 @@ import com.lostfound.auction.Bid;
 import com.lostfound.auction.Payment;
 import com.lostfound.auction.PaymentMethod;
 import com.lostfound.auction.PaymentStatus;
+import com.lostfound.lostfound.ContactPreference;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -93,11 +94,11 @@ public record AuctionDetailResponse(
             || a.getStatus() == AuctionStatus.PAID
             || a.getStatus() == AuctionStatus.COMPLETED;
         if (endedOrAfter && (isFinder || isWinner) && a.getWinner() != null) {
-            contacts = new ContactExchange(
-                a.getFinder().getEmail(),
-                a.getFoundReport().getContactPhone(),
-                a.getWinner().getEmail()
-            );
+            // Honour the finder's contact preference — only expose channels they opted in to.
+            ContactPreference pref = a.getFoundReport().getContactPreference();
+            String finderEmail = (pref == ContactPreference.EMAIL || pref == ContactPreference.BOTH) ? a.getFinder().getEmail() : null;
+            String finderPhone = (pref == ContactPreference.PHONE || pref == ContactPreference.BOTH) ? a.getFoundReport().getContactPhone() : null;
+            contacts = new ContactExchange(finderEmail, finderPhone, a.getWinner().getEmail());
         }
 
         return new AuctionDetailResponse(
