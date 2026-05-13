@@ -100,6 +100,12 @@ public class LostFoundService {
                     throw new ApiException(HttpStatus.BAD_REQUEST,
                         "Can only respond to LOST reports.");
                 }
+                // Sanity: you can't have found the item BEFORE its owner reports they lost it.
+                if (request.itemDate().isBefore(respondsTo.getItemDate())) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "Found date/time cannot be before the lost date/time ("
+                        + respondsTo.getItemDate() + ").");
+                }
                 r.setRespondsToReportId(respondsTo.getId());
             }
         }
@@ -528,6 +534,10 @@ public class LostFoundService {
             );
         Set<String> tokens = tokens(r.getTitle() + " " + r.getDescription());
         return candidates.stream()
+            // Date-ordering sanity: an item can only be FOUND on or after it was LOST.
+            .filter(c -> r.getType() == ReportType.LOST
+                ? !c.getItemDate().isBefore(r.getItemDate())   // FOUND candidate ≥ LOST anchor
+                : !c.getItemDate().isAfter(r.getItemDate()))   // LOST candidate ≤ FOUND anchor
             .map(c -> {
                 Set<String> ctok = tokens(c.getTitle() + " " + c.getDescription());
                 int score = (int) ctok.stream().filter(tokens::contains).count();

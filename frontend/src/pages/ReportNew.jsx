@@ -13,6 +13,15 @@ const nowLocal = () => {
 }
 const MIN_DT = '1992-01-01T00:00'
 
+// Trim backend ISO datetimes (e.g. "2026-05-13T21:51:00") to what <input type="datetime-local"> expects.
+const toLocalInput = (iso) => (iso ? String(iso).slice(0, 16) : '')
+
+// Convert "2026-05-13T21:51" → "13/05/2026 21:51" for human-readable error messages.
+const prettyDateTime = (s) => {
+  if (!s || s.length < 16) return s
+  return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 16)}`
+}
+
 export default function ReportNew() {
   const navigate = useNavigate()
   const [search] = useSearchParams()
@@ -41,14 +50,18 @@ export default function ReportNew() {
     if (prefillId) {
       reportsApi.get(prefillId).then((d) => {
         const src = d.report
-        setRespondingTo({ id: src.id, title: src.title, description: src.description })
+        const lostAt = toLocalInput(src.itemDate)
+        setRespondingTo({ id: src.id, title: src.title, description: src.description, itemDate: lostAt })
         setForm((f) => ({
           ...f,
           type: 'FOUND',
           title: src.title,              // suggest the same title; user can edit
           category: src.category,        // very likely the same category
           description: src.description,  // inherited (hidden in UI on this flow)
-          // location/date intentionally NOT copied — those describe where/when *they* found it
+          // If "now" is before the lost date (rare clock skew etc.), bump itemDate up to the lost time so
+          // the user never starts with an invalid value the picker won't accept.
+          itemDate: (lostAt && f.itemDate < lostAt) ? lostAt : f.itemDate,
+          // location intentionally NOT copied — that describes where *they* found it
         }))
       }).catch(() => {/* silently ignore */})
     }
@@ -166,10 +179,58 @@ export default function ReportNew() {
                 </select>
               </div>
 
-              <div className="field">
+              <div className="field" style={{ position: 'relative' }}>
                 <label htmlFor="itemDate">{isFound ? 'Date & time found' : 'Date & time lost'}</label>
+                {(() => {
+                  const v = form.itemDate
+                  let msg = null
+                  if (respondingTo?.itemDate && v && v < respondingTo.itemDate) {
+                    msg = `Must be on or after the lost date/time (${prettyDateTime(respondingTo.itemDate)}).`
+                  } else if (v && v > nowLocal()) {
+                    msg = 'Date/time cannot be in the future.'
+                  }
+                  return msg ? (
+                    <div
+                      role="alert"
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        right: 0,
+                        bottom: 'calc(100% + 6px)',
+                        background: '#fff',
+                        color: '#222',
+                        border: '1px solid #d32f2f',
+                        padding: '8px 12px',
+                        borderRadius: 4,
+                        fontSize: 13,
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+                        zIndex: 5,
+                      }}
+                    >
+                      {msg}
+                      <span style={{
+                        position: 'absolute',
+                        top: '100%',
+                        left: 24,
+                        width: 0, height: 0,
+                        borderLeft: '6px solid transparent',
+                        borderRight: '6px solid transparent',
+                        borderTop: '6px solid #d32f2f',
+                      }} />
+                      <span style={{
+                        position: 'absolute',
+                        top: 'calc(100% - 1px)',
+                        left: 25,
+                        width: 0, height: 0,
+                        borderLeft: '5px solid transparent',
+                        borderRight: '5px solid transparent',
+                        borderTop: '5px solid #fff',
+                      }} />
+                    </div>
+                  ) : null
+                })()}
                 <input id="itemDate" type="datetime-local" className="input" required
-                  min={MIN_DT} max={nowLocal()} value={form.itemDate}
+                  min={respondingTo?.itemDate || MIN_DT} max={nowLocal()} value={form.itemDate}
                   onChange={(e) => set('itemDate', e.target.value)} />
               </div>
 

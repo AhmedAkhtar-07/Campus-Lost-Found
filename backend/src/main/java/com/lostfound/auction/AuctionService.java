@@ -36,9 +36,13 @@ import java.util.UUID;
 public class AuctionService {
 
     public static final int AUCTION_ELIGIBILITY_DAYS = 10;
-    public static final java.time.Duration AUCTION_ELIGIBILITY_AGE = java.time.Duration.ofDays(AUCTION_ELIGIBILITY_DAYS);
+
+    public static final java.time.Duration AUCTION_ELIGIBILITY_AGE = java.time.Duration.ofDays(AUCTION_ELIGIBILITY_DAYS); // comment this line for TEST mode
+    // public static final java.time.Duration AUCTION_ELIGIBILITY_AGE = java.time.Duration.ofMinutes(1);
+
     /** UC-17: winner has this long to pay before forfeiture. */
-    public static final java.time.Duration PAYMENT_WINDOW = java.time.Duration.ofHours(48);
+    public static final java.time.Duration PAYMENT_WINDOW = java.time.Duration.ofHours(48); // comment this line for TEST mode
+    // public static final java.time.Duration PAYMENT_WINDOW = java.time.Duration.ofMinutes(1);
 
     private final AuctionRepository auctionRepo;
     private final BidRepository bidRepo;
@@ -124,7 +128,8 @@ public class AuctionService {
         }
         a.setStartingPrice(req.startingPrice());
         a.setMinimumBidIncrement(req.minimumBidIncrement());
-        a.setEndsAt(now.plus(Duration.ofDays(req.durationDays())));
+        a.setEndsAt(now.plus(Duration.ofDays(req.durationDays()))); // comment this line for TEST mode
+        // a.setEndsAt(now.plus(Duration.ofMinutes(2)));
         a.setStatus(AuctionStatus.LIVE);
         Auction saved = auctionRepo.save(a);
 
