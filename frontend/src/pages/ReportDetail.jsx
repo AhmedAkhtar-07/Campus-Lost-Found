@@ -392,12 +392,12 @@ export default function ReportDetail() {
 
 
           {canManage && (r.status === 'ACTIVE' || r.status === 'CLAIMED' || r.status === 'AWAITING_RECEIPT') && (() => {
-            // TEMP TESTING: 1-minute eligibility (matches backend AUCTION_ELIGIBILITY_AGE).
-            // Revert ageMinutes >= 1 to ageDays >= 10 before submission.
-            const ageMinutes = r.createdAt
-              ? (Date.now() - new Date(r.createdAt).getTime()) / (1000 * 60)
+            // UC-15: FOUND reports become auction-eligible after 10 days; editing is
+            // locked beyond that window (matches backend AUCTION_ELIGIBILITY_DAYS).
+            const ageDays = r.createdAt
+              ? (Date.now() - new Date(r.createdAt).getTime()) / (1000 * 60 * 60 * 24)
               : 0
-            const pastAuctionWindow = r.type === 'FOUND' && ageMinutes >= 1
+            const pastAuctionWindow = r.type === 'FOUND' && ageDays >= 10
             const editLocked = r.status !== 'ACTIVE'
               || (r.type === 'FOUND' && data.incomingClaims?.some((c) => c.status === 'PENDING'))
               || pastAuctionWindow

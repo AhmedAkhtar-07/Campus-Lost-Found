@@ -36,13 +36,9 @@ import java.util.UUID;
 public class AuctionService {
 
     public static final int AUCTION_ELIGIBILITY_DAYS = 10;
-    // TEMP TESTING: posts become auction-eligible after 1 minute instead of 10 days.
-    // Revert to AUCTION_ELIGIBILITY_DAYS-based check before submission.
-    public static final java.time.Duration AUCTION_ELIGIBILITY_AGE = java.time.Duration.ofMinutes(1);
+    public static final java.time.Duration AUCTION_ELIGIBILITY_AGE = java.time.Duration.ofDays(AUCTION_ELIGIBILITY_DAYS);
     /** UC-17: winner has this long to pay before forfeiture. */
-    // TEMP TESTING: shortened to 1 minute so the team can quickly observe the
-    // payment-expiry / forfeit path. Revert to ofHours(48) before submission.
-    public static final java.time.Duration PAYMENT_WINDOW = java.time.Duration.ofMinutes(1);
+    public static final java.time.Duration PAYMENT_WINDOW = java.time.Duration.ofHours(48);
 
     private final AuctionRepository auctionRepo;
     private final BidRepository bidRepo;
@@ -128,9 +124,7 @@ public class AuctionService {
         }
         a.setStartingPrice(req.startingPrice());
         a.setMinimumBidIncrement(req.minimumBidIncrement());
-        // TEMP TESTING: auctions end after 5 minutes regardless of requested durationDays.
-        // Revert to: a.setEndsAt(now.plus(Duration.ofDays(req.durationDays()))); before submission.
-        a.setEndsAt(now.plus(Duration.ofMinutes(5)));
+        a.setEndsAt(now.plus(Duration.ofDays(req.durationDays())));
         a.setStatus(AuctionStatus.LIVE);
         Auction saved = auctionRepo.save(a);
 
@@ -317,7 +311,7 @@ public class AuctionService {
                 a.getWinner(),
                 NotificationType.AUCTION_WON,
                 "You won the auction for \"" + a.getFoundReport().getTitle() + "\"",
-                "Pay PKR " + a.getFinalPrice() + " within 1 minute to claim it.",
+                "Pay PKR " + a.getFinalPrice() + " within 48 hours to claim it.",
                 "/auctions/" + a.getId()
             );
             notifications.notify(
@@ -358,7 +352,7 @@ public class AuctionService {
             forfeited,
             NotificationType.AUCTION_FORFEITED,
             "Your win on \"" + a.getFoundReport().getTitle() + "\" was forfeited",
-            "Payment window of 1 minute expired without payment.",
+            "Payment window of 48 hours expired without payment.",
             "/auctions/" + a.getId()
         );
 
@@ -390,7 +384,7 @@ public class AuctionService {
                 next.getBidder(),
                 NotificationType.AUCTION_WON,
                 "You won the auction for \"" + a.getFoundReport().getTitle() + "\"",
-                "The previous winner forfeited. Pay PKR " + next.getAmount() + " within 1 minute to claim it.",
+                "The previous winner forfeited. Pay PKR " + next.getAmount() + " within 48 hours to claim it.",
                 "/auctions/" + a.getId()
             );
             notifications.notify(
